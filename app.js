@@ -107,7 +107,7 @@ app.use(async (req, res, next) => {
     res.locals.admin = req.session.admin || null;
     res.locals.csrfToken = generateToken(req, res);
     res.locals.currentPath = req.path;
-    res.locals.assetVersion = '20261217-1';
+    res.locals.assetVersion = '20261217-2';
     res.locals.delegacia = null;
     res.locals.isSeccional = false;
     res.locals.activeCategories = [...constants.ALL_CATEGORIES];
@@ -117,7 +117,7 @@ app.use(async (req, res, next) => {
     const hoje = brazilToday();
     res.locals.anoEfetivo = hoje.year;
     res.locals.efetivoPorCargo = {
-      'IPC': 0, 'IPC-P': 0, 'EPC': 0, 'EPC-P': 0, 'DPC': 0, 'DPC-P': 0, 'GERAL': 0
+      'OIP-I/E': 0, 'OIP-I/P': 0, 'OIP-C/E': 0, 'OIP-C/P': 0, 'DPC-E': 0, 'DPC-P': 0, 'GERAL': 0
     };
 
     if (req.session && req.session.admin) {
@@ -429,6 +429,43 @@ async function ensureExistingTableColumns(options = {}) {
   ], options);
 }
 
+async function ensureCategoryEnumMigration() {
+  const queryInterface = db.sequelize.getQueryInterface();
+  let tableInfo;
+  try {
+    tableInfo = await describeModelTable(queryInterface, db.User, ['Users', 'users']);
+  } catch (_) {
+    return; // Tabela ainda não existe; será criada pelo sync() já com o novo ENUM
+  }
+
+  const { tableName, description } = tableInfo;
+  const colType = String((description.categoria && description.categoria.type) || '');
+  const hasLegacyValues = /'(IPC|IPC-P|EPC|EPC-P|DPC)'/i.test(colType);
+  const hasNewValues = colType.includes("'OIP-I/E'") && colType.includes("'OIP-C/E'") && colType.includes("'DPC-E'");
+  if (!hasLegacyValues && hasNewValues) return;
+
+  const connection = await db.sequelize.connectionManager.getConnection({ type: 'write' });
+  try {
+    await queryOnConnection(connection, 'SET SESSION lock_wait_timeout = 8');
+    await queryOnConnection(
+      connection,
+      `ALTER TABLE \`${tableName}\` MODIFY COLUMN \`categoria\` ENUM('IPC','IPC-P','EPC','EPC-P','DPC','DPC-P','OIP-I/E','OIP-I/P','OIP-C/E','OIP-C/P','DPC-E') NOT NULL`
+    );
+    await queryOnConnection(connection, `UPDATE \`${tableName}\` SET \`categoria\` = 'OIP-I/E' WHERE \`categoria\` = 'IPC'`);
+    await queryOnConnection(connection, `UPDATE \`${tableName}\` SET \`categoria\` = 'OIP-I/P' WHERE \`categoria\` = 'IPC-P'`);
+    await queryOnConnection(connection, `UPDATE \`${tableName}\` SET \`categoria\` = 'OIP-C/E' WHERE \`categoria\` = 'EPC'`);
+    await queryOnConnection(connection, `UPDATE \`${tableName}\` SET \`categoria\` = 'OIP-C/P' WHERE \`categoria\` = 'EPC-P'`);
+    await queryOnConnection(connection, `UPDATE \`${tableName}\` SET \`categoria\` = 'DPC-E' WHERE \`categoria\` = 'DPC'`);
+    await queryOnConnection(
+      connection,
+      `ALTER TABLE \`${tableName}\` MODIFY COLUMN \`categoria\` ENUM('OIP-I/E','OIP-I/P','OIP-C/E','OIP-C/P','DPC-E','DPC-P') NOT NULL`
+    );
+    console.log(`Coluna categoria migrada com sucesso em ${tableName} para os novos nomes de cargos.`);
+  } finally {
+    db.sequelize.connectionManager.releaseConnection(connection);
+  }
+}
+
 async function ensureSchemaChanges() {
   await ensureExistingTableColumns({ ignoreMissingTable: false });
   await ensureTenantIndexes();
@@ -439,9 +476,10 @@ async function ensureSchemaChanges() {
 async function bootstrap() {
   await db.sequelize.authenticate();
 
-  // 1. Garante colunas novas em tabelas já existentes ANTES do sequelize.sync(),
+  // 1. Garante colunas novas e migra nomes dos cargos em tabelas já existentes ANTES do sequelize.sync(),
   //    evitando erro ao criar índices compostos que referenciam delegacia_id.
   await ensureExistingTableColumns({ ignoreMissingTable: true });
+  await ensureCategoryEnumMigration();
 
   // 2. Cria tabelas novas (como Delegacias) e índices faltantes.
   await db.sequelize.sync();

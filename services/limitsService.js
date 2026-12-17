@@ -3,8 +3,10 @@ const { Op } = require('sequelize');
 const { Vacation, User } = require('../models');
 const { getOrCreateSettings } = require('./delegaciaService');
 
-const BASE_CARGOS = ['IPC', 'EPC', 'DPC'];
-const ALL_CARGOS = ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P'];
+const constants = require('../config/constants');
+
+const BASE_CARGOS = [...constants.BASE_CATEGORIES];
+const ALL_CARGOS = [...constants.ALL_CATEGORIES];
 const CARGOS = ALL_CARGOS;
 const GERAL_KEY = 'GERAL';
 
@@ -14,24 +16,30 @@ const MESES = [
 ];
 
 const SUFFIX_MAP = {
+  'OIP-I/E': 'ipc',
+  'OIP-I/P': 'ipc_p',
+  'OIP-C/E': 'epc',
+  'OIP-C/P': 'epc_p',
+  'DPC-E': 'dpc',
+  'DPC-P': 'dpc_p',
   'IPC': 'ipc',
   'IPC-P': 'ipc_p',
   'EPC': 'epc',
   'EPC-P': 'epc_p',
   'DPC': 'dpc',
-  'DPC-P': 'dpc_p',
   'GERAL': 'geral'
 };
 
 function normalizeCategoria(categoria) {
   const value = String(categoria || '').trim().toUpperCase();
-  return ALL_CARGOS.includes(value) ? value : null;
+  const mapped = constants.LEGACY_CATEGORY_MAP[value] || value;
+  return ALL_CARGOS.includes(mapped) ? mapped : null;
 }
 
 function cargoFromCategoria(categoria) {
-  const value = String(categoria || '').trim().toUpperCase();
-  if (value.startsWith('IPC')) return 'IPC';
-  if (value.startsWith('EPC')) return 'EPC';
+  const value = normalizeCategoria(categoria) || String(categoria || '').trim().toUpperCase();
+  if (value.startsWith('OIP-I') || value.startsWith('IPC')) return 'OIP-I';
+  if (value.startsWith('OIP-C') || value.startsWith('EPC')) return 'OIP-C';
   if (value.startsWith('DPC')) return 'DPC';
   return null;
 }
@@ -100,7 +108,8 @@ function readNumber(settings, key, fallback) {
 }
 
 function ruleForCargo(settings, key, efetivo) {
-  const normalizedKey = String(key || '').trim().toUpperCase();
+  const rawKey = String(key || '').trim().toUpperCase();
+  const normalizedKey = rawKey === GERAL_KEY ? GERAL_KEY : (normalizeCategoria(rawKey) || rawKey);
   const suffix = suffixForKey(normalizedKey);
   if (!suffix) {
     throw new Error(`Chave de limite inválida: ${key}`);
@@ -126,11 +135,11 @@ function ruleForCargo(settings, key, efetivo) {
 
 function countEfetivo(pessoas) {
   const totals = {
-    'IPC': 0,
-    'IPC-P': 0,
-    'EPC': 0,
-    'EPC-P': 0,
-    'DPC': 0,
+    'OIP-I/E': 0,
+    'OIP-I/P': 0,
+    'OIP-C/E': 0,
+    'OIP-C/P': 0,
+    'DPC-E': 0,
     'DPC-P': 0,
     'GERAL': 0
   };

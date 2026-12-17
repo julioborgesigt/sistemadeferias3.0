@@ -5,6 +5,7 @@ const db = require('../models');
 const { parseDateToUTC, formatDateToISO } = require('../utils/dateUtils');
 const validationService = require('../services/vacationValidationService');
 const { relatorio } = require('../services/lotacaoService');
+const { normalizeCategoria } = require('../services/limitsService');
 const {
   getActiveCategories,
   getCategoryMeta,
@@ -234,9 +235,12 @@ async function showYearCalendar(req, res) {
     const year = req.query.year ? parseInt(req.query.year, 10) : new Date().getFullYear();
     const rawCategory = req.query.category;
     const activeCategories = getActiveCategories(delegacia);
-    const categories = rawCategory
+    const parsedCategories = rawCategory
       ? (Array.isArray(rawCategory) ? rawCategory : [rawCategory])
+        .map((cat) => normalizeCategoria(cat) || cat)
+        .filter(Boolean)
       : activeCategories;
+    const categories = parsedCategories.length ? [...new Set(parsedCategories)] : activeCategories;
 
     const yearStartDate = new Date(Date.UTC(year, 0, 1));
     const yearEndDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59));

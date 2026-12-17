@@ -145,7 +145,7 @@ async function choquesDoPedido({ user, periods, ano_referencia, delegacia = null
       delegacia_id: dId,
       ano_referencia: Number(ano_referencia),
       lotacao: { [Op.in]: parceiras },
-      categoria: { [Op.in]: ['DPC', 'DPC-P'] },
+      categoria: { [Op.in]: ['DPC-E', 'DPC-P'] },
       matricula: { [Op.ne]: String(user.matricula) }
     },
     include: [{
@@ -157,7 +157,7 @@ async function choquesDoPedido({ user, periods, ano_referencia, delegacia = null
   });
 
   const settings = await getOrCreateSettings(dId);
-  const categoriaExata = normalizeCategoria(user.categoria) || 'DPC';
+  const categoriaExata = normalizeCategoria(user.categoria) || 'DPC-E';
   const tolerancia = ruleForCargo(settings, categoriaExata, 0).toleranciaDias;
 
   const outrasPessoas = pessoas.map((pessoa) => ({
