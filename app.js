@@ -260,9 +260,17 @@ function queryOnConnection(connection, sql) {
   });
 }
 
-async function ensureModelColumns(model, fallbacks, columns) {
+async function ensureModelColumns(model, fallbacks, columns, { ignoreMissingTable = false } = {}) {
   const queryInterface = db.sequelize.getQueryInterface();
-  const { tableName, description } = await describeModelTable(queryInterface, model, fallbacks);
+  let tableInfo;
+  try {
+    tableInfo = await describeModelTable(queryInterface, model, fallbacks);
+  } catch (error) {
+    if (ignoreMissingTable) return;
+    throw error;
+  }
+
+  const { tableName, description } = tableInfo;
   const missing = columns.filter(([name]) => !columnExists(description, name));
   if (missing.length) {
     const connection = await db.sequelize.connectionManager.getConnection({ type: 'write' });
@@ -374,7 +382,7 @@ async function ensureTenantIndexes() {
   }
 }
 
-async function ensureLimitColumns() {
+async function ensureLimitColumns(options = {}) {
   await ensureModelColumns(db.Settings, ['Settings', 'settings'], [
     ['delegacia_id', 'INT NOT NULL DEFAULT 1'],
     ['pct_primeiro_ipc', 'INT NOT NULL DEFAULT 15'],
@@ -398,49 +406,61 @@ async function ensureLimitColumns() {
     ['tolerancia_dias_dpc', 'INT NOT NULL DEFAULT 0'],
     ['tolerancia_dias_dpc_p', 'INT NOT NULL DEFAULT 0'],
     ['tolerancia_dias_geral', 'INT NOT NULL DEFAULT 0']
-  ]);
+  ], options);
 }
 
-async function ensureSchemaChanges() {
-  await ensureLimitColumns();
+async function ensureExistingTableColumns(options = {}) {
+  await ensureLimitColumns(options);
   await ensureModelColumns(db.Admin, ['Admins', 'admins'], [
     ['delegacia_id', 'INT NOT NULL DEFAULT 1'],
     ['is_super_admin', 'TINYINT(1) NOT NULL DEFAULT 0']
-  ]);
+  ], options);
   await ensureModelColumns(db.User, ['Users', 'users'], [
     ['lotacao', "VARCHAR(80) NOT NULL DEFAULT 'Iguatu'"],
     ['delegacia_id', 'INT NOT NULL DEFAULT 1']
-  ]);
+  ], options);
   await ensureModelColumns(db.Vacation, ['Vacations', 'vacations'], [
     ['aprovado_com_choque', 'TINYINT(1) NOT NULL DEFAULT 0'],
     ['aviso_choque', 'TEXT NULL'],
     ['delegacia_id', 'INT NOT NULL DEFAULT 1']
-  ]);
+  ], options);
   await ensureModelColumns(db.Cobertura, ['Coberturas', 'coberturas'], [
     ['delegacia_id', 'INT NOT NULL DEFAULT 1']
-  ]);
+  ], options);
+}
+
+async function ensureSchemaChanges() {
+  await ensureExistingTableColumns({ ignoreMissingTable: false });
   await ensureTenantIndexes();
   const principal = await ensureDefaultDelegacia();
   await garantirParesPadrao(principal.id);
 }
 
-db.sequelize.sync()
-  .then(() => {
-    app.listen(PORT, () => {
-      logger.info(`🚀 Servidor rodando na porta ${PORT}`);
-      logger.info(`📊 Ambiente: ${process.env.NODE_ENV || 'development'}`);
-      logger.info(`🔒 Modo seguro: ${process.env.NODE_ENV === 'production' ? 'ATIVADO' : 'DESATIVADO'}`);
-    });
-    ensureSchemaChanges().catch((error) => {
-      console.error('Falha ao preparar o banco para multi-delegacia, lotação e limites:', error);
-      logger.error('Falha ao preparar o banco para multi-delegacia, lotação e limites', error);
-    });
-  })
-  .catch(err => {
-    logger.error('❌ Erro crítico ao sincronizar com o banco de dados:', err);
-    console.error('Erro crítico ao sincronizar com o banco de dados:', err);
-    process.exit(1);
+async function bootstrap() {
+  await db.sequelize.authenticate();
+
+  // 1. Garante colunas novas em tabelas já existentes ANTES do sequelize.sync(),
+  //    evitando erro ao criar índices compostos que referenciam delegacia_id.
+  await ensureExistingTableColumns({ ignoreMissingTable: true });
+
+  // 2. Cria tabelas novas (como Delegacias) e índices faltantes.
+  await db.sequelize.sync();
+
+  // 3. Ajusta índices legados, cria delegacia principal e garante dados padrão.
+  await ensureSchemaChanges();
+
+  app.listen(PORT, () => {
+    logger.info(`🚀 Servidor rodando na porta ${PORT}`);
+    logger.info(`📊 Ambiente: ${process.env.NODE_ENV || 'development'}`);
+    logger.info(`🔒 Modo seguro: ${process.env.NODE_ENV === 'production' ? 'ATIVADO' : 'DESATIVADO'}`);
   });
+}
+
+bootstrap().catch((err) => {
+  logger.error('❌ Erro crítico ao sincronizar com o banco de dados:', err);
+  console.error('Erro crítico ao sincronizar com o banco de dados:', err);
+  process.exit(1);
+});
 
 // Tratamento de erros não capturados
 process.on('unhandledRejection', (reason, promise) => {
