@@ -13,7 +13,7 @@ const { choquesDoPedido } = require('./lotacaoService');
  * @param {number} params.ano_referencia - O ano de referência das férias.
  * @returns {Promise<{isValid: boolean, errors: string[]}>} - Um objeto indicando se os períodos são válidos e uma lista de erros.
  */
-async function validatePeriods({ user, periods, qtd_periodos_str, ano_referencia, ignorarChoques = false }) {
+async function validatePeriods({ user, periods, qtd_periodos_str, ano_referencia, ignorarChoques = false, delegacia = null }) {
   const errors = [];
 
   // <-- NOVA VERIFICAÇÃO: Garante que os períodos não se sobreponham entre si
@@ -69,14 +69,16 @@ async function validatePeriods({ user, periods, qtd_periodos_str, ano_referencia
 
   }
 
+  const delegaciaId = (delegacia && delegacia.id) || user.delegacia_id || 1;
   const clashes = [
     ...await checkVacationPeriods({
       user,
       periods,
       ano_referencia,
+      delegaciaId,
       matriculaToExclude: user.matricula
     }),
-    ...await choquesDoPedido({ user, periods, ano_referencia })
+    ...await choquesDoPedido({ user, periods, ano_referencia, delegacia })
   ];
   const podeIgnorar = ignorarChoques && errors.length === 0;
 

@@ -2,20 +2,23 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
-const { ensureAuthenticated } = require('../middlewares/auth');
+const { ensureAuthenticated, ensureSeccional } = require('../middlewares/auth');
 
 // Todas as rotas abaixo são protegidas e exigem login de administrador.
 router.use(ensureAuthenticated);
 
-// Rota NOVA: Busca os anos de referência para uma matrícula específica
+// Busca os anos de referência para uma matrícula específica
 router.get('/years/:matricula', userController.getUserYears);
 
 // Dashboard principal do administrador
 router.get('/dashboard', userController.dashboard);
 
-router.get('/coberturas', userController.showCoberturas);
-router.post('/coberturas', userController.createCobertura);
-router.post('/coberturas/remover', userController.deleteCobertura);
+// Coberturas e lotações (apenas delegacias seccionais)
+router.get('/coberturas', ensureSeccional, userController.showCoberturas);
+router.post('/coberturas', ensureSeccional, userController.createCobertura);
+router.post('/coberturas/remover', ensureSeccional, userController.deleteCobertura);
+router.post('/coberturas/lotacoes', ensureSeccional, userController.addLotacao);
+router.post('/coberturas/lotacoes/remover', ensureSeccional, userController.removeLotacao);
 
 // Exibir formulário de cadastro de usuário
 router.get('/register', userController.showRegistrationForm);
@@ -40,6 +43,5 @@ router.get('/edit/:matricula/:ano', userController.editUserForm);
 
 // Processar a atualização de um usuário
 router.post('/update/:matricula/:ano', userController.updateUser);
-
 
 module.exports = router;

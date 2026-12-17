@@ -385,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ano: filterInputs[2].value,
                 mes: filterInputs[3].value
             };
-            document.querySelectorAll('.classification-table tbody tr').forEach(row => {
+            document.querySelectorAll('.classification-table tbody tr[data-nome]').forEach(row => {
                 const rowData = {
                     nome: row.dataset.nome || '',
                     matricula: row.dataset.matricula || '',
@@ -517,11 +517,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // NOVA SEÇÃO: LÓGICA PARA OS BOTÕES DE GERAR PDF
     // ===================================================================
     const initPdfButtons = () => {
-        // Se os botões de download não existirem nesta página, não faz nada.
-        if (!document.getElementById('download-ipc')) return;
+        const pdfButtons = document.querySelectorAll('.btn-pdf-table');
+        if (!pdfButtons.length) return;
 
         function getTableData(tableId, simplified = false) {
             const table = document.getElementById(tableId);
+            if (!table) return [];
             const data = [];
             const headers = [];
             const visibleColumns = simplified ? [1, 2, 14] : Array.from(Array(15).keys()); // Nº, Nome e Férias no PDF simplificado
@@ -534,8 +535,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             data.push(headers);
 
-            // Linhas
-            table.querySelectorAll("tbody tr").forEach(tr => {
+            // Linhas (ignora linhas vazias)
+            table.querySelectorAll("tbody tr[data-nome]").forEach(tr => {
                 if (window.getComputedStyle(tr).display !== "none") {
                     const rowData = [];
                     tr.querySelectorAll("td").forEach((td, index) => {
@@ -555,9 +556,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 showToast('Nenhum dado visível para gerar o PDF.', 'error');
                 return;
             }
-            
+
             const docDefinition = {
-                pageSize: simplified ? 'A4' : 'A4',
+                pageSize: 'A4',
                 pageOrientation: simplified ? 'portrait' : 'landscape',
                 content: [{ text: title, style: 'header' }, {
                     table: {
@@ -580,15 +581,13 @@ document.addEventListener('DOMContentLoaded', () => {
             pdfMake.createPdf(docDefinition).download(`${filename}.pdf`);
         }
 
-        const tables = ['ipc', 'epc', 'dpc'];
-        const titles = { ipc: 'Classificação dos IPCs', epc: 'Classificação dos EPCs', dpc: 'Classificação dos DPCs' };
-
-        tables.forEach(type => {
-            document.getElementById(`download-${type}`).addEventListener('click', () => {
-                downloadPDF(`${type}Table`, titles[type], `classificacao_${type}`);
-            });
-            document.getElementById(`download-simplificado-${type}`).addEventListener('click', () => {
-                downloadPDF(`${type}Table`, `Classificação Simplificada - ${titles[type]}`, `classificacao_simplificada_${type}`, true);
+        pdfButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const tableId = btn.dataset.tableId;
+                const title = btn.dataset.tableTitle || 'Férias';
+                const filename = btn.dataset.filename || 'ferias';
+                const simplified = btn.dataset.simplified === '1';
+                downloadPDF(tableId, title, filename, simplified);
             });
         });
     };
@@ -735,16 +734,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     const initClassificationFilter = () => {
-        const filterSelect = document.querySelector('#classification-page #filter-ano');
-        if (!filterSelect) return;
+        const page = document.getElementById('classification-page');
+        if (!page) return;
+        const filterYear = page.querySelector('#filter-ano');
+        const filterDelegacia = page.querySelector('#filter-delegacia');
 
-        filterSelect.addEventListener('change', function() {
-            const selectedYear = this.value;
-            if (selectedYear) {
-                // Recarrega a página com o novo ano como um parâmetro de URL
-                window.location.href = `/classification?year=${selectedYear}`;
-            }
-        });
+        const navigate = (includeYear) => {
+            const params = new URLSearchParams();
+            const delegaciaSlug = filterDelegacia ? filterDelegacia.value : (page.dataset.delegaciaSlug || '');
+            if (delegaciaSlug) params.set('delegacia', delegaciaSlug);
+            if (includeYear && filterYear && filterYear.value) params.set('year', filterYear.value);
+            window.location.href = `/classification?${params.toString()}`;
+        };
+
+        if (filterYear) {
+            filterYear.addEventListener('change', () => navigate(true));
+        }
+        if (filterDelegacia) {
+            filterDelegacia.addEventListener('change', () => navigate(false));
+        }
     };
 
     initClassificationFilter();

@@ -1,34 +1,63 @@
 <%- include('partials/header', { title: 'Opções de Calendário' }) %>
 
+<%
+  const selecionada = typeof delegaciaSelecionada !== 'undefined' ? delegaciaSelecionada : null;
+  const listaDelegacias = (typeof delegacias !== 'undefined' && Array.isArray(delegacias)) ? delegacias : [];
+  const mostrarSeletor = !lockedToAdmin && listaDelegacias.length > 1;
+  const categorias = (typeof calendarCategories !== 'undefined' && Array.isArray(calendarCategories) && calendarCategories.length)
+    ? calendarCategories
+    : [
+        { categoria: 'IPC', btnClass: 'btn-primary' },
+        { categoria: 'EPC', btnClass: 'btn-success' },
+        { categoria: 'DPC', btnClass: 'btn-danger' }
+      ];
+  const delegaciaParam = selecionada ? `&delegacia=${encodeURIComponent(selecionada.slug)}` : '';
+  const allCategoriesQuery = categorias.map((c) => `&category=${encodeURIComponent(c.categoria)}`).join('');
+%>
+
 <div class="custom-container">
     <div class="card shadow-sm text-center">
         <div class="card-header">
             <h4 class="mb-0"><i class="bi bi-calendar-heart-fill me-2"></i>Calendário de Férias</h4>
         </div>
         <div class="card-body p-4">
-            <p class="card-text text-muted">Selecione o grupo de categorias e o ano que deseja visualizar.</p>
-            
+            <% if (mostrarSeletor) { %>
+                <form method="GET" action="/vacations/calendar-options" class="mb-3 mx-auto text-start" style="max-width: 420px;">
+                    <label for="calendar-delegacia" class="form-label fw-semibold">Delegacia:</label>
+                    <select name="delegacia" id="calendar-delegacia" class="form-select" onchange="this.form.submit()">
+                        <% listaDelegacias.forEach((item) => { %>
+                            <option value="<%= item.slug %>" <%= selecionada && item.id === selecionada.id ? 'selected' : '' %>>
+                                <%= item.nome %> (<%= item.tipo === 'seccional' ? 'Seccional' : 'Municipal' %>)
+                            </option>
+                        <% }); %>
+                    </select>
+                </form>
+            <% } else if (selecionada) { %>
+                <p class="fw-semibold text-primary mb-2"><%= selecionada.nome %></p>
+            <% } %>
+
+            <p class="card-text text-muted">Selecione o cargo (ou visão geral) e o ano que deseja visualizar.</p>
+
             <div class="row justify-content-center g-3 mt-3">
-                <% 
+                <%
                     const currentYear = new Date().getFullYear();
                     const years = [currentYear, currentYear + 1, currentYear + 2];
-                    const groups = [
-                        { category: ["IPC", "IPC-P"], btnClass: "btn-primary", display: "Grupo IPC" },
-                        { category: ["EPC", "EPC-P"], btnClass: "btn-success", display: "Grupo EPC" },
-                        { category: ["DPC", "DPC-P"], btnClass: "btn-danger", display: "Grupo DPC" }
-                    ];
 
                     years.forEach(year => {
                 %>
                     <div class="col-12">
                         <h5>Ano de <%= year %></h5>
-                        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
-                            <% groups.forEach(group => { %>
-                                <a href="/vacations/year-calendar?year=<%= year %><%= group.category.map(cat => '&category=' + encodeURIComponent(cat)).join('') %>" 
-                                   class="btn <%= group.btnClass %>">
-                                    <%= group.display %>
+                        <div class="d-flex flex-wrap gap-2 justify-content-center">
+                            <% categorias.forEach(item => { %>
+                                <a href="/vacations/year-calendar?year=<%= year %>&category=<%= encodeURIComponent(item.categoria) %><%= delegaciaParam %>"
+                                   class="btn <%= item.btnClass %>">
+                                    <%= item.categoria %>
                                 </a>
                             <% }); %>
+                            <a href="/vacations/year-calendar?year=<%= year %><%= allCategoriesQuery %><%= delegaciaParam %>"
+                               class="btn btn-dark">
+                                Geral (Todos)
+                            </a>
                         </div>
                     </div>
                     <% if (year < years[years.length - 1]) { %>

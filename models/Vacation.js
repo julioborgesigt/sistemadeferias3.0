@@ -39,6 +39,11 @@ module.exports = (sequelize, DataTypes) => {
     aviso_choque: {
       type: DataTypes.TEXT,
       allowNull: true
+    },
+    delegacia_id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 1
     }
   }, {
     tableName: 'Vacations',
@@ -50,8 +55,12 @@ module.exports = (sequelize, DataTypes) => {
     // A ligação é feita usando a 'matricula' como chave estrangeira.
     Vacation.belongsTo(models.User, { 
         foreignKey: 'matricula', 
-        targetKey: 'matricula' 
+        targetKey: 'matricula',
+        constraints: false
     });
+    if (models.Delegacia) {
+      Vacation.belongsTo(models.Delegacia, { foreignKey: 'delegacia_id' });
+    }
   };
 
   return Vacation;

@@ -45,6 +45,14 @@ module.exports = {
     DPC_P: 'DPC-P'
   },
 
+  BASE_CATEGORIES: ['IPC', 'EPC', 'DPC'],
+  ALL_CATEGORIES: ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P'],
+
+  DELEGACIA_TIPOS: {
+    SECCIONAL: 'seccional',
+    MUNICIPAL: 'municipal'
+  },
+
   // Mensagens de erro padrão
   ERROR_MESSAGES: {
     UNAUTHORIZED: 'Acesso não autorizado. Por favor, faça login.',

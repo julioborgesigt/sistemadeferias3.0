@@ -1,18 +1,40 @@
 <%- include('partials/header', { title: 'Acesso Público' }) %>
 
+<%
+  const selecionada = typeof delegaciaSelecionada !== 'undefined' ? delegaciaSelecionada : null;
+  const listaDelegacias = (typeof delegacias !== 'undefined' && Array.isArray(delegacias)) ? delegacias : [];
+  const mostrarSeletor = !lockedToAdmin && listaDelegacias.length > 1;
+  const queryDelegacia = selecionada ? `?delegacia=${encodeURIComponent(selecionada.slug)}` : '';
+%>
+
 <div class="d-flex justify-content-center align-items-center" style="min-height: 50vh;">
-    <div class="card shadow-sm text-center" style="max-width: 500px;">
+    <div class="card shadow-sm text-center" style="max-width: 540px; width: 100%;">
         <div class="card-header">
             <h4 class="mb-0"><i class="bi bi-search me-2"></i>Consulta de Férias</h4>
         </div>
         <div class="card-body p-4">
             <p class="card-text text-muted">Calendário e classificação ficam abertos para consulta. Para cadastrar servidores, marcar férias ou abrir um novo ano, entre como administrador.</p>
-            
+
+            <% if (mostrarSeletor) { %>
+                <form method="GET" action="/user" class="mb-3 text-start">
+                    <label for="select-delegacia-publica" class="form-label fw-semibold">Delegacia:</label>
+                    <select name="delegacia" id="select-delegacia-publica" class="form-select" onchange="this.form.submit()">
+                        <% listaDelegacias.forEach((item) => { %>
+                            <option value="<%= item.slug %>" <%= selecionada && item.id === selecionada.id ? 'selected' : '' %>>
+                                <%= item.nome %> (<%= item.tipo === 'seccional' ? 'Seccional' : 'Municipal' %>)
+                            </option>
+                        <% }); %>
+                    </select>
+                </form>
+            <% } else if (selecionada) { %>
+                <p class="small fw-semibold text-primary mb-3"><%= selecionada.nome %></p>
+            <% } %>
+
             <div class="list-group">
-                <a href="/vacations/calendar-options" class="list-group-item list-group-item-action">
+                <a href="/vacations/calendar-options<%= queryDelegacia %>" class="list-group-item list-group-item-action">
                     <i class="bi bi-calendar-event me-2"></i>Ver Calendário de Férias
                 </a>
-                <a href="/classification" class="list-group-item list-group-item-action">
+                <a href="/classification<%= queryDelegacia %>" class="list-group-item list-group-item-action">
                     <i class="bi bi-list-ol me-2"></i>Ver Classificação Geral
                 </a>
                 <a href="/auth/login" class="list-group-item list-group-item-action list-group-item-secondary">

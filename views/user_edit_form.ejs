@@ -11,17 +11,15 @@
                 <input type="text" name="nome" id="edit_nome" class="form-control" value="<%= user.nome %>" required>
             </div>
             <div class="col-md-6">
-                <%- include('partials/lotacaoField', { selecionada: user.lotacao || 'Iguatu', fieldId: 'edit_lotacao' }) %>
+                <%- include('partials/lotacaoField', { selecionada: user.lotacao || (typeof defaultLotacao !== 'undefined' ? defaultLotacao : 'Iguatu'), fieldId: 'edit_lotacao' }) %>
             </div>
             <div class="col-md-6">
                 <label for="edit_categoria" class="form-label">Categoria:</label>
+                <% const categoriasEdicao = (typeof categoriesForSelect !== 'undefined' && categoriesForSelect && categoriesForSelect.length) ? categoriesForSelect : ((typeof activeCategories !== 'undefined' && activeCategories) ? activeCategories : ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P']); %>
                 <select name="categoria" id="edit_categoria" class="form-select">
-                    <option value="IPC" <%= user.categoria === 'IPC' ? 'selected' : '' %>>IPC</option>
-                    <option value="IPC-P" <%= user.categoria === 'IPC-P' ? 'selected' : '' %>>IPC-P</option>
-                    <option value="EPC" <%= user.categoria === 'EPC' ? 'selected' : '' %>>EPC</option>
-                    <option value="EPC-P" <%= user.categoria === 'EPC-P' ? 'selected' : '' %>>EPC-P</option>
-                    <option value="DPC" <%= user.categoria === 'DPC' ? 'selected' : '' %>>DPC</option>
-                    <option value="DPC-P" <%= user.categoria === 'DPC-P' ? 'selected' : '' %>>DPC-P</option>
+                    <% categoriasEdicao.forEach((cat) => { %>
+                        <option value="<%= cat %>" <%= user.categoria === cat ? 'selected' : '' %>><%= cat %></option>
+                    <% }); %>
                 </select>
             </div>
         </div>

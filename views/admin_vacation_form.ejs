@@ -97,7 +97,7 @@
               data-ano="<%= u.ano_referencia %>"
               data-nome="<%= u.nome %>">
             <strong><%= u.nome %></strong><br>
-            <small class="text-muted">Matrícula: <%= u.matricula %> | Ano: <%= u.ano_referencia %> | Lotação: <%= u.lotacao || 'Iguatu' %></small>
+            <small class="text-muted">Matrícula: <%= u.matricula %> | Cargo: <%= u.categoria %> | Ano: <%= u.ano_referencia %> | Lotação: <%= u.lotacao || (typeof defaultLotacao !== 'undefined' ? defaultLotacao : '') %></small>
           </li>
         <% }); %>
       <% } else { %>

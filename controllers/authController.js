@@ -13,28 +13,27 @@ async function login(req, res) {
     const { email, password } = req.body;
    
 
-    const admin = await Admin.findOne({ where: { email } });
+    const normalizedEmail = String(email || '').trim();
+    const admin = await Admin.findOne({ where: { email: normalizedEmail } });
 
     if (!admin) {
-     
       req.flash('error_msg', 'Email ou senha inválidos.');
       return res.redirect('/auth/login');
     }
 
-  
     const isPasswordMatch = await bcrypt.compare(password, admin.password);
 
     if (!isPasswordMatch) {
-      
       req.flash('error_msg', 'Email ou senha inválidos.');
       return res.redirect('/auth/login');
     }
 
-   
     req.session.admin = {
       id: admin.id,
       email: admin.email,
-      nome: admin.nome
+      nome: admin.nome,
+      delegacia_id: Number(admin.delegacia_id) || 1,
+      is_super_admin: Boolean(admin.is_super_admin)
     };
 
     req.session.save((err) => {

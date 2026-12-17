@@ -3,34 +3,67 @@
 
 <div class="row g-4">
   <div class="col-lg-5">
-    <div class="card shadow-sm">
+    <div class="card shadow-sm mb-4">
       <div class="card-header">
         <h5 class="card-title mb-0"><i class="bi bi-plus-circle me-2"></i>Nova cobertura</h5>
       </div>
       <div class="card-body">
         <p class="small text-muted">Esses pares valem só para o cargo DPC, inclusive DPC-P. O choque aparece quando um DPC marca férias no mesmo período em que o DPC da lotação coberta já está de férias. IPC e EPC não entram nessa regra. O par vale nos dois sentidos.</p>
-        <form action="/users/coberturas" method="POST">
-          <div class="mb-3">
-            <label for="lotacao_a" class="form-label">Lotação</label>
-            <select name="lotacao_a" id="lotacao_a" class="form-select" required>
-              <% lotacoes.forEach((nome) => { %>
-                <option value="<%= nome %>"><%= nome %></option>
-              <% }); %>
-            </select>
+        <% if (lotacoes.length < 2) { %>
+          <div class="alert alert-info small mb-0">
+            Cadastre pelo menos duas lotações abaixo para configurar pares de cobertura recíproca.
           </div>
-          <div class="mb-3">
-            <label for="lotacao_b" class="form-label">Cobre</label>
-            <select name="lotacao_b" id="lotacao_b" class="form-select" required>
-              <% lotacoes.forEach((nome) => { %>
-                <option value="<%= nome %>"><%= nome %></option>
-              <% }); %>
-            </select>
-          </div>
-          <button type="submit" class="btn btn-primary">Salvar par</button>
+        <% } else { %>
+          <form action="/users/coberturas" method="POST">
+            <div class="mb-3">
+              <label for="lotacao_a" class="form-label">Lotação</label>
+              <select name="lotacao_a" id="lotacao_a" class="form-select" required>
+                <% lotacoes.forEach((nome) => { %>
+                  <option value="<%= nome %>"><%= nome %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="lotacao_b" class="form-label">Cobre</label>
+              <select name="lotacao_b" id="lotacao_b" class="form-select" required>
+                <% lotacoes.forEach((nome) => { %>
+                  <option value="<%= nome %>"><%= nome %></option>
+                <% }); %>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Salvar par</button>
+          </form>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header">
+        <h5 class="card-title mb-0"><i class="bi bi-geo-alt me-2"></i>Delegacias vinculadas (Lotações)</h5>
+      </div>
+      <div class="card-body">
+        <p class="small text-muted">Gerencie as lotações pertencentes a esta delegacia seccional. Elas aparecem no cadastro de servidores e nas opções de cobertura.</p>
+        <form action="/users/coberturas/lotacoes" method="POST" class="d-flex gap-2 mb-3">
+          <input type="text" name="nome_lotacao" class="form-control form-control-sm" placeholder="Nome da delegacia/lotação" maxlength="80" required>
+          <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Adicionar</button>
         </form>
+        <ul class="list-group list-group-flush">
+          <% lotacoes.forEach((nome) => { %>
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span><%= nome %></span>
+              <% if (lotacoes.length > 1) { %>
+                <form action="/users/coberturas/lotacoes/remover" method="POST" class="mb-0">
+                  <input type="hidden" name="nome_lotacao" value="<%= nome %>">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Remover</button>
+                </form>
+              <% } %>
+            </li>
+          <% }); %>
+        </ul>
       </div>
     </div>
   </div>
+
   <div class="col-lg-7">
     <div class="card shadow-sm">
       <div class="card-header">

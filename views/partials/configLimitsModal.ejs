@@ -1,10 +1,23 @@
 <%
-  const efetivo = (typeof efetivoPorCargo !== 'undefined' && efetivoPorCargo) ? efetivoPorCargo : { IPC: 0, EPC: 0, DPC: 0 };
+  const efetivo = (typeof efetivoPorCargo !== 'undefined' && efetivoPorCargo)
+    ? efetivoPorCargo
+    : { 'IPC': 0, 'IPC-P': 0, 'EPC': 0, 'EPC-P': 0, 'DPC': 0, 'DPC-P': 0, 'GERAL': 0 };
   const ano = (typeof anoEfetivo !== 'undefined') ? anoEfetivo : new Date().getFullYear();
+  const categoriasAtivas = (typeof activeCategories !== 'undefined' && Array.isArray(activeCategories) && activeCategories.length)
+    ? activeCategories
+    : ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P'];
+  const suffixMap = {
+    'IPC': 'ipc',
+    'IPC-P': 'ipc_p',
+    'EPC': 'epc',
+    'EPC-P': 'epc_p',
+    'DPC': 'dpc',
+    'DPC-P': 'dpc_p',
+    'GERAL': 'geral'
+  };
   const cargosLimite = [
-    { key: 'ipc', label: 'IPC' },
-    { key: 'epc', label: 'EPC' },
-    { key: 'dpc', label: 'DPC' }
+    ...categoriasAtivas.map((cat) => ({ id: cat, key: suffixMap[cat], label: cat, isGeral: false })),
+    { id: 'GERAL', key: 'geral', label: 'Geral', isGeral: true }
   ];
   const piso = (percent, total) => {
     const pct = Number(percent);
@@ -18,7 +31,7 @@
   };
 %>
 <style>
-  #configLimitsModal .regra-limite { min-width: 18rem; white-space: normal; }
+  #configLimitsModal .regra-limite { min-width: 15rem; white-space: normal; }
   #configLimitsModal th, #configLimitsModal td { vertical-align: top; }
 </style>
 <div class="modal fade" id="configLimitsModal" tabindex="-1" aria-labelledby="configLimitsModalLabel" aria-hidden="true">
@@ -33,9 +46,22 @@
       <div class="modal-body">
         <form action="/users/update-limits" method="POST">
           <p class="small text-muted mb-3">
-            Os limites valem por cargo. IPC-P conta no efetivo de IPC, EPC-P no de EPC e DPC-P no de DPC.
+            Os limites são aplicados individualmente para cada cargo ativo e também de forma geral para toda a delegacia (coluna <strong>Geral</strong>).
             O efetivo considerado nesta tela é o de <%= ano %>.
           </p>
+
+          <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 mb-3">
+            <div class="small">
+              <strong>Aplicar percentual padrão a todos:</strong> define o mesmo percentual do 1º período para todos os cargos e para o limite geral.
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <div class="input-group input-group-sm" style="width: 7rem;">
+                <input type="number" class="form-control" id="pct_aplicar_todos" min="0" max="100" value="<%= numeroOu('pct_primeiro_geral', 15) %>">
+                <span class="input-group-text">%</span>
+              </div>
+              <button type="button" class="btn btn-outline-primary btn-sm" id="btn_aplicar_pct_todos">Aplicar a todos</button>
+            </div>
+          </div>
 
           <div class="table-responsive">
             <table class="table table-sm align-middle">
@@ -43,7 +69,10 @@
                 <tr>
                   <th class="regra-limite">Regra</th>
                   <% cargosLimite.forEach((cargo) => { %>
-                    <th class="text-center"><%= cargo.label %><br><span class="fw-normal text-muted">efetivo <%= efetivo[cargo.label] || 0 %></span></th>
+                    <th class="text-center <%= cargo.isGeral ? 'table-primary' : '' %>">
+                      <%= cargo.label %><br>
+                      <span class="fw-normal text-muted">efetivo <%= efetivo[cargo.id] || 0 %></span>
+                    </th>
                   <% }); %>
                 </tr>
               </thead>
@@ -54,25 +83,43 @@
                     <div class="small text-muted">Percentual do efetivo. O resultado é arredondado para baixo. Vale para o 1º período e para o período único de 30 dias.</div>
                   </td>
                   <% cargosLimite.forEach((cargo) => { %>
-                    <td style="min-width: 9rem;">
+                    <td style="min-width: 7.5rem;" class="<%= cargo.isGeral ? 'table-active' : '' %>">
                       <div class="input-group input-group-sm">
-                        <input type="number" class="form-control" name="pct_primeiro_<%= cargo.key %>" id="pct_primeiro_<%= cargo.key %>" min="0" max="100" required value="<%= numeroOu('pct_primeiro_' + cargo.key, 15) %>" data-efetivo="<%= efetivo[cargo.label] || 0 %>">
+                        <input
+                          type="number"
+                          class="form-control pct-primeiro-input"
+                          name="pct_primeiro_<%= cargo.key %>"
+                          id="pct_primeiro_<%= cargo.key %>"
+                          min="0"
+                          max="100"
+                          required
+                          value="<%= numeroOu('pct_primeiro_' + cargo.key, 15) %>"
+                          data-efetivo="<%= efetivo[cargo.id] || 0 %>"
+                        >
                         <span class="input-group-text">%</span>
                       </div>
-                      <div class="small text-muted mt-1">Permite <strong id="preview_primeiro_<%= cargo.key %>"><%= piso(numeroOu('pct_primeiro_' + cargo.key, 15), efetivo[cargo.label] || 0) %></strong> por mês</div>
+                      <div class="small text-muted mt-1">Permite <strong id="preview_primeiro_<%= cargo.key %>"><%= piso(numeroOu('pct_primeiro_' + cargo.key, 15), efetivo[cargo.id] || 0) %></strong>/mês</div>
                     </td>
                   <% }); %>
                 </tr>
                 <tr>
                   <td class="regra-limite">
                     <label class="form-label mb-1">Servidores em 2º ou 3º período ao mesmo tempo</label>
-                    <div class="small text-muted">Número livre. Em branco, usa 20% do efetivo, arredondado para baixo. A sugestão é não passar desse valor.</div>
+                    <div class="small text-muted">Número livre. Em branco, usa 20% do efetivo, arredondado para baixo.</div>
                   </td>
                   <% cargosLimite.forEach((cargo) => { %>
-                    <td>
-                      <% const sugestao = piso(20, efetivo[cargo.label] || 0); %>
-                      <input type="number" class="form-control form-control-sm" name="max_seguintes_<%= cargo.key %>" id="max_seguintes_<%= cargo.key %>" min="0" value="<%= settings && settings['max_seguintes_' + cargo.key] !== null && settings['max_seguintes_' + cargo.key] !== undefined ? settings['max_seguintes_' + cargo.key] : '' %>" placeholder="auto">
-                      <div class="small text-muted mt-1">Sugestão de 20%: <%= sugestao %></div>
+                    <td class="<%= cargo.isGeral ? 'table-active' : '' %>">
+                      <% const sugestao = piso(20, efetivo[cargo.id] || 0); %>
+                      <input
+                        type="number"
+                        class="form-control form-control-sm"
+                        name="max_seguintes_<%= cargo.key %>"
+                        id="max_seguintes_<%= cargo.key %>"
+                        min="0"
+                        value="<%= settings && settings['max_seguintes_' + cargo.key] !== null && settings['max_seguintes_' + cargo.key] !== undefined ? settings['max_seguintes_' + cargo.key] : '' %>"
+                        placeholder="auto"
+                      >
+                      <div class="small text-muted mt-1">20%: <%= sugestao %></div>
                     </td>
                   <% }); %>
                 </tr>
@@ -82,9 +129,18 @@
                     <div class="small text-muted">Dias úteis de sobreposição que não impedem a marcação do 2º ou 3º período. Sábado e domingo não entram na conta.</div>
                   </td>
                   <% cargosLimite.forEach((cargo) => { %>
-                    <td>
+                    <td class="<%= cargo.isGeral ? 'table-active' : '' %>">
                       <div class="input-group input-group-sm">
-                        <input type="number" class="form-control" name="tolerancia_dias_<%= cargo.key %>" id="tolerancia_dias_<%= cargo.key %>" min="0" max="366" required value="<%= numeroOu('tolerancia_dias_' + cargo.key, 0) %>">
+                        <input
+                          type="number"
+                          class="form-control"
+                          name="tolerancia_dias_<%= cargo.key %>"
+                          id="tolerancia_dias_<%= cargo.key %>"
+                          min="0"
+                          max="366"
+                          required
+                          value="<%= numeroOu('tolerancia_dias_' + cargo.key, 0) %>"
+                        >
                         <span class="input-group-text">dias</span>
                       </div>
                     </td>
@@ -107,15 +163,28 @@
 </div>
 <script>
   (function () {
-    document.querySelectorAll('[data-efetivo]').forEach((input) => {
-      const atualizar = () => {
-        const efetivoCargo = Number(input.dataset.efetivo) || 0;
-        const percentual = parseInt(input.value, 10);
-        const limite = Number.isFinite(percentual) && percentual > 0 ? Math.floor((percentual * efetivoCargo) / 100) : 0;
-        const destino = document.getElementById(input.id.replace('pct_primeiro_', 'preview_primeiro_'));
-        if (destino) destino.textContent = String(limite);
-      };
-      input.addEventListener('input', atualizar);
+    const atualizarInput = (input) => {
+      const efetivoCargo = Number(input.dataset.efetivo) || 0;
+      const percentual = parseInt(input.value, 10);
+      const limite = Number.isFinite(percentual) && percentual > 0 ? Math.floor((percentual * efetivoCargo) / 100) : 0;
+      const destino = document.getElementById(input.id.replace('pct_primeiro_', 'preview_primeiro_'));
+      if (destino) destino.textContent = String(limite);
+    };
+
+    document.querySelectorAll('#configLimitsModal [data-efetivo]').forEach((input) => {
+      input.addEventListener('input', () => atualizarInput(input));
     });
+
+    const btnAplicarTodos = document.getElementById('btn_aplicar_pct_todos');
+    const inputPadrao = document.getElementById('pct_aplicar_todos');
+    if (btnAplicarTodos && inputPadrao) {
+      btnAplicarTodos.addEventListener('click', () => {
+        const valor = inputPadrao.value;
+        document.querySelectorAll('#configLimitsModal .pct-primeiro-input').forEach((input) => {
+          input.value = valor;
+          atualizarInput(input);
+        });
+      });
+    }
   })();
 </script>
