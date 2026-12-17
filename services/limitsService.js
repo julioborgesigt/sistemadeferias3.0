@@ -1,22 +1,44 @@
+// services/limitsService.js
 const { Op } = require('sequelize');
-const { Vacation, User, Settings } = require('../models');
+const { Vacation, User } = require('../models');
+const { getOrCreateSettings } = require('./delegaciaService');
 
-const CARGOS = ['IPC', 'EPC', 'DPC'];
+const BASE_CARGOS = ['IPC', 'EPC', 'DPC'];
+const ALL_CARGOS = ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P'];
+const CARGOS = ALL_CARGOS;
+const GERAL_KEY = 'GERAL';
+
 const MESES = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'
 ];
 
+const SUFFIX_MAP = {
+  'IPC': 'ipc',
+  'IPC-P': 'ipc_p',
+  'EPC': 'epc',
+  'EPC-P': 'epc_p',
+  'DPC': 'dpc',
+  'DPC-P': 'dpc_p',
+  'GERAL': 'geral'
+};
+
+function normalizeCategoria(categoria) {
+  const value = String(categoria || '').trim().toUpperCase();
+  return ALL_CARGOS.includes(value) ? value : null;
+}
+
 function cargoFromCategoria(categoria) {
-  const value = String(categoria || '');
+  const value = String(categoria || '').trim().toUpperCase();
   if (value.startsWith('IPC')) return 'IPC';
   if (value.startsWith('EPC')) return 'EPC';
   if (value.startsWith('DPC')) return 'DPC';
   return null;
 }
 
-function categoriasDoCargo(cargo) {
-  return [cargo, `${cargo}-P`];
+function suffixForKey(key) {
+  const normalized = String(key || '').trim().toUpperCase();
+  return SUFFIX_MAP[normalized] || null;
 }
 
 function floorPercent(percent, total) {
@@ -77,15 +99,21 @@ function readNumber(settings, key, fallback) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-function ruleForCargo(settings, cargo, efetivo) {
-  const suffix = cargo.toLowerCase();
+function ruleForCargo(settings, key, efetivo) {
+  const normalizedKey = String(key || '').trim().toUpperCase();
+  const suffix = suffixForKey(normalizedKey);
+  if (!suffix) {
+    throw new Error(`Chave de limite inválida: ${key}`);
+  }
   const pctPrimeiro = readNumber(settings, `pct_primeiro_${suffix}`, 15);
   const rawMax = settings ? settings[`max_seguintes_${suffix}`] : null;
   const maxInformado = rawMax === null || rawMax === undefined || rawMax === '' ? null : Number(rawMax);
   const sugestao20 = floorPercent(20, efetivo);
   const maxSeguintes = maxInformado === null || !Number.isFinite(maxInformado) ? sugestao20 : maxInformado;
   return {
-    cargo,
+    cargo: normalizedKey,
+    label: normalizedKey === GERAL_KEY ? 'Geral' : normalizedKey,
+    suffix,
     efetivo,
     pctPrimeiro,
     limiteInicios: floorPercent(pctPrimeiro, efetivo),
@@ -97,10 +125,21 @@ function ruleForCargo(settings, cargo, efetivo) {
 }
 
 function countEfetivo(pessoas) {
-  const totals = { IPC: 0, EPC: 0, DPC: 0 };
-  for (const pessoa of pessoas) {
-    const cargo = cargoFromCategoria(pessoa.categoria);
-    if (cargo) totals[cargo] += 1;
+  const totals = {
+    'IPC': 0,
+    'IPC-P': 0,
+    'EPC': 0,
+    'EPC-P': 0,
+    'DPC': 0,
+    'DPC-P': 0,
+    'GERAL': 0
+  };
+  for (const pessoa of pessoas || []) {
+    const cat = normalizeCategoria(pessoa.categoria);
+    if (cat) {
+      totals[cat] += 1;
+      totals.GERAL += 1;
+    }
   }
   return totals;
 }
@@ -132,12 +171,20 @@ function listarNomes(matriculas, ferias) {
   });
 }
 
+function sujeitoDaRegra(regra) {
+  return regra.cargo === GERAL_KEY
+    ? 'O limite geral da delegacia'
+    : `O cargo ${regra.cargo}`;
+}
+
 function evaluatePeriodLimit({ regra, periodoNumero, inicio, fim, outrasFerias }) {
   const start = utcDateOnly(inicio);
   const end = utcDateOnly(fim);
   if (!start || !end) {
     return { allowed: false, message: 'Datas do período inválidas para a verificação de limites.' };
   }
+
+  const sujeito = sujeitoDaRegra(regra);
 
   if (Number(periodoNumero) === 1) {
     const year = start.getUTCFullYear();
@@ -156,7 +203,7 @@ function evaluatePeriodLimit({ regra, periodoNumero, inicio, fim, outrasFerias }
       const ocupacao = nomes.length ? ` Já iniciam neste mês: ${nomes.join(', ')}.` : '';
       return {
         allowed: false,
-        message: `O cargo ${regra.cargo} permite ${quantidade(regra.limiteInicios, 'início', 'inícios')} de 1º período ou período único em ${MESES[month]} de ${year} (${regra.pctPrimeiro}% de ${quantidade(regra.efetivo, 'servidor', 'servidores')}, arredondado para baixo).${ocupacao}`
+        message: `${sujeito} permite ${quantidade(regra.limiteInicios, 'início', 'inícios')} de 1º período ou período único em ${MESES[month]} de ${year} (${regra.pctPrimeiro}% de ${quantidade(regra.efetivo, 'servidor', 'servidores')}, arredondado para baixo).${ocupacao}`
       };
     }
     return { allowed: true };
@@ -190,42 +237,59 @@ function evaluatePeriodLimit({ regra, periodoNumero, inicio, fim, outrasFerias }
       : ' Não há vaga para mais um servidor em 2º ou 3º período.';
     return {
       allowed: false,
-      message: `O cargo ${regra.cargo} permite ${origem} em 2º ou 3º período ao mesmo tempo. Choques de até ${quantidade(regra.toleranciaDias, 'dia útil', 'dias úteis')} são ignorados.${lista}`
+      message: `${sujeito} permite ${origem} em 2º ou 3º período ao mesmo tempo. Choques de até ${quantidade(regra.toleranciaDias, 'dia útil', 'dias úteis')} são ignorados.${lista}`
     };
   }
 
   return { allowed: true };
 }
 
-function summarizeLimits(users, settings, refDate = new Date()) {
-  const hoje = brazilToday(refDate);
-  const cargos = {};
-  for (const cargo of CARGOS) {
-    const doCargo = users.filter((user) => (
-      Number(user.ano_referencia) === hoje.year && cargoFromCategoria(user.categoria) === cargo
-    ));
-    const regra = ruleForCargo(settings, cargo, doCargo.length);
-    const inicios = new Set();
-    const seguintesHoje = new Set();
-    for (const user of doCargo) {
-      for (const ferias of user.Vacations || []) {
-        const inicio = utcDateOnly(ferias.data_inicio);
-        const fim = utcDateOnly(ferias.data_fim);
-        if (Number(ferias.periodo) === 1 && inicio && inicio.getUTCFullYear() === hoje.year && inicio.getUTCMonth() === hoje.month - 1) {
-          inicios.add(user.matricula);
-        }
-        if (Number(ferias.periodo) >= 2 && inicio && fim && inicio <= hoje.date && fim >= hoje.date) {
-          seguintesHoje.add(user.matricula);
-        }
+function summarizeGroup(listaUsuarios, settings, key, hoje) {
+  const regra = ruleForCargo(settings, key, listaUsuarios.length);
+  const inicios = new Set();
+  const seguintesHoje = new Set();
+  for (const user of listaUsuarios) {
+    for (const ferias of user.Vacations || []) {
+      const inicio = utcDateOnly(ferias.data_inicio);
+      const fim = utcDateOnly(ferias.data_fim);
+      if (Number(ferias.periodo) === 1 && inicio && inicio.getUTCFullYear() === hoje.year && inicio.getUTCMonth() === hoje.month - 1) {
+        inicios.add(user.matricula);
+      }
+      if (Number(ferias.periodo) >= 2 && inicio && fim && inicio <= hoje.date && fim >= hoje.date) {
+        seguintesHoje.add(user.matricula);
       }
     }
-    cargos[cargo] = {
-      ...regra,
-      iniciosNoMes: inicios.size,
-      emSeguintesHoje: seguintesHoje.size
-    };
   }
-  return { year: hoje.year, monthLabel: hoje.monthLabel, cargos };
+  return {
+    ...regra,
+    iniciosNoMes: inicios.size,
+    emSeguintesHoje: seguintesHoje.size
+  };
+}
+
+function summarizeLimits(users, settings, options = {}) {
+  const refDate = options instanceof Date ? options : (options.refDate || new Date());
+  const activeCategories = Array.isArray(options.activeCategories) && options.activeCategories.length
+    ? options.activeCategories
+    : ALL_CARGOS;
+  const hoje = brazilToday(refDate);
+  const usuariosDoAno = (users || []).filter((user) => Number(user.ano_referencia) === hoje.year);
+  const cargos = {};
+
+  for (const cargo of activeCategories) {
+    const doCargo = usuariosDoAno.filter((user) => normalizeCategoria(user.categoria) === cargo);
+    cargos[cargo] = summarizeGroup(doCargo, settings, cargo, hoje);
+  }
+  cargos[GERAL_KEY] = summarizeGroup(usuariosDoAno, settings, GERAL_KEY, hoje);
+
+  const columns = [...activeCategories, GERAL_KEY];
+  return {
+    year: hoje.year,
+    monthLabel: hoje.monthLabel,
+    activeCategories,
+    columns,
+    cargos
+  };
 }
 
 function parseBounded(value, min, max) {
@@ -234,93 +298,141 @@ function parseBounded(value, min, max) {
   return number;
 }
 
-function buildLimitPayload(body) {
+function buildLimitPayload(body, activeCategories = ALL_CARGOS) {
   const payload = {};
-  for (const cargo of ['ipc', 'epc', 'dpc']) {
-    const percent = parseBounded(body[`pct_primeiro_${cargo}`], 0, 100);
+  const keys = [...activeCategories, GERAL_KEY];
+
+  for (const key of keys) {
+    const suffix = suffixForKey(key);
+    if (!suffix) continue;
+
+    const percent = parseBounded(body[`pct_primeiro_${suffix}`], 0, 100);
     if (percent === null) {
       throw new Error('A porcentagem de inícios do 1º período deve ser um inteiro entre 0 e 100.');
     }
-    payload[`pct_primeiro_${cargo}`] = percent;
+    payload[`pct_primeiro_${suffix}`] = percent;
 
-    const rawMax = body[`max_seguintes_${cargo}`];
+    const rawMax = body[`max_seguintes_${suffix}`];
     if (rawMax === undefined || rawMax === null || String(rawMax).trim() === '') {
-      payload[`max_seguintes_${cargo}`] = null;
+      payload[`max_seguintes_${suffix}`] = null;
     } else {
       const max = parseBounded(rawMax, 0, 10000);
       if (max === null) {
         throw new Error('O limite de servidores em 2º ou 3º período deve ser um inteiro a partir de zero, ou ficar em branco para usar 20% do efetivo.');
       }
-      payload[`max_seguintes_${cargo}`] = max;
+      payload[`max_seguintes_${suffix}`] = max;
     }
 
-    const tolerance = parseBounded(body[`tolerancia_dias_${cargo}`], 0, 366);
+    const tolerance = parseBounded(body[`tolerancia_dias_${suffix}`], 0, 366);
     if (tolerance === null) {
       throw new Error('A tolerância de choque deve ser um inteiro entre 0 e 366 dias úteis.');
     }
-    payload[`tolerancia_dias_${cargo}`] = tolerance;
+    payload[`tolerancia_dias_${suffix}`] = tolerance;
   }
+
   return payload;
 }
 
-async function checkVacationPeriods({ user, periods, ano_referencia, matriculaToExclude = null }) {
-  const cargo = cargoFromCategoria(user.categoria);
-  if (!cargo) return ['A categoria informada não pertence a um cargo com limite configurável.'];
+async function checkVacationPeriods({ user, periods, ano_referencia, delegaciaId = null, matriculaToExclude = null }) {
+  const categoriaExata = normalizeCategoria(user.categoria);
+  if (!categoriaExata) return ['A categoria informada não pertence a um cargo com limite configurável.'];
 
-  const settings = await Settings.findOne({ where: { id: 1 } });
-  const pessoas = await User.findAll({
-    attributes: ['matricula', 'nome'],
+  const dId = Number(delegaciaId || user.delegacia_id || 1);
+  const anoNum = Number(ano_referencia);
+  const settings = await getOrCreateSettings(dId);
+
+  // Busca todo o efetivo da delegacia no ano para aplicar tanto a trava individual do cargo quanto a trava geral
+  const todasPessoas = await User.findAll({
+    attributes: ['matricula', 'nome', 'categoria'],
     where: {
-      ano_referencia: Number(ano_referencia),
-      categoria: { [Op.in]: categoriasDoCargo(cargo) }
+      delegacia_id: dId,
+      ano_referencia: anoNum
     },
     raw: true
   });
-  const nomes = new Map(pessoas.map((pessoa) => [String(pessoa.matricula), pessoa.nome]));
-  const matriculas = [...nomes.keys()];
-  const ferias = matriculas.length
+
+  const nomesGeral = new Map();
+  const nomesCargo = new Map();
+  for (const pessoa of todasPessoas) {
+    const mat = String(pessoa.matricula);
+    nomesGeral.set(mat, pessoa.nome);
+    if (normalizeCategoria(pessoa.categoria) === categoriaExata) {
+      nomesCargo.set(mat, pessoa.nome);
+    }
+  }
+
+  const matriculasGeral = [...nomesGeral.keys()];
+  const todasFerias = matriculasGeral.length
     ? await Vacation.findAll({
-      where: { ano_referencia: Number(ano_referencia), matricula: { [Op.in]: matriculas } },
+      where: {
+        delegacia_id: dId,
+        ano_referencia: anoNum,
+        matricula: { [Op.in]: matriculasGeral }
+      },
       raw: true
     })
     : [];
+
   const excluir = matriculaToExclude === null || matriculaToExclude === undefined ? null : String(matriculaToExclude);
-  const outrasFerias = ferias
+
+  const outrasFeriasGeral = todasFerias
     .filter((item) => String(item.matricula) !== excluir)
     .map((item) => ({
       matricula: String(item.matricula),
-      nome: nomes.get(String(item.matricula)) || String(item.matricula),
+      nome: nomesGeral.get(String(item.matricula)) || String(item.matricula),
       periodo: item.periodo,
       inicio: item.data_inicio,
       fim: item.data_fim
     }));
-  const regra = ruleForCargo(settings, cargo, new Set(matriculas).size);
+
+  const outrasFeriasCargo = outrasFeriasGeral.filter((item) => nomesCargo.has(item.matricula));
+
+  const regraCargo = ruleForCargo(settings, categoriaExata, nomesCargo.size);
+  const regraGeral = ruleForCargo(settings, GERAL_KEY, nomesGeral.size);
+
   const errors = [];
   periods.forEach((period, index) => {
-    const result = evaluatePeriodLimit({
-      regra,
-      periodoNumero: index + 1,
+    const periodoNumero = index + 1;
+
+    const resultCargo = evaluatePeriodLimit({
+      regra: regraCargo,
+      periodoNumero,
       inicio: period.inicio,
       fim: period.fim,
-      outrasFerias
+      outrasFerias: outrasFeriasCargo
     });
-    if (!result.allowed) errors.push(result.message);
+    if (!resultCargo.allowed) errors.push(resultCargo.message);
+
+    const resultGeral = evaluatePeriodLimit({
+      regra: regraGeral,
+      periodoNumero,
+      inicio: period.inicio,
+      fim: period.fim,
+      outrasFerias: outrasFeriasGeral
+    });
+    if (!resultGeral.allowed) errors.push(resultGeral.message);
   });
-  return errors;
+
+  return [...new Set(errors)];
 }
 
 module.exports = {
+  ALL_CARGOS,
+  BASE_CARGOS,
   CARGOS,
+  GERAL_KEY,
+  brazilToday,
   buildLimitPayload,
   businessOverlapDays,
   cargoFromCategoria,
   checkVacationPeriods,
   countBusinessDays,
-  brazilToday,
   countEfetivo,
   evaluatePeriodLimit,
   floorPercent,
+  normalizeCategoria,
   ruleForCargo,
+  suffixForKey,
   summarizeLimits,
   utcDateOnly
 };

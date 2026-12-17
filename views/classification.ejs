@@ -1,20 +1,42 @@
 <%- include('partials/header', { title: 'Classificação Geral' }) %>
-<div id="classification-page">
+<%
+  const selecionada = typeof delegaciaSelecionada !== 'undefined' ? delegaciaSelecionada : null;
+  const listaDelegacias = (typeof delegacias !== 'undefined' && Array.isArray(delegacias)) ? delegacias : [];
+  const mostrarSeletor = !lockedToAdmin && listaDelegacias.length > 1;
+  const tables = (typeof classificationTables !== 'undefined' && Array.isArray(classificationTables)) ? classificationTables : [];
+%>
+<div id="classification-page" data-delegacia-slug="<%= selecionada ? selecionada.slug : '' %>">
     <%- include('partials/flashMessages') %>
-    <% const tables = [ { title: 'Classificação dos IPCs', users: ipcUsers }, { title: 'Classificação dos EPCs', users: epcUsers }, { title: 'Classificação dos DPCs', users: dpcUsers } ]; %>
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-        <h3 class="mb-0">Classificação Geral de Servidores</h3>
-        <div class="col-md-3">
-            <label for="filter-ano" class="form-label">Filtrar por Ano de Referência:</label>
-            <select id="filter-ano" class="form-select">
-                <% if (typeof distinctYears !== 'undefined' && distinctYears.length > 0) { %>
-                    <% distinctYears.forEach(ano => { %>
-                        <option value="<%= ano %>" <%= ano == selectedYear ? 'selected' : '' %>><%= ano %></option>
-                    <% }); %>
-                <% } else { %>
-                    <option selected><%= selectedYear %></option>
-                <% } %>
-            </select>
+        <div>
+            <h3 class="mb-1">Classificação Geral de Servidores</h3>
+            <% if (selecionada) { %>
+                <p class="text-muted mb-0"><%= selecionada.nome %> (<%= selecionada.tipo === 'seccional' ? 'Seccional' : 'Municipal' %>)</p>
+            <% } %>
+        </div>
+        <div class="d-flex flex-wrap gap-3">
+            <% if (mostrarSeletor) { %>
+                <div>
+                    <label for="filter-delegacia" class="form-label">Delegacia:</label>
+                    <select id="filter-delegacia" class="form-select">
+                        <% listaDelegacias.forEach((item) => { %>
+                            <option value="<%= item.slug %>" <%= selecionada && item.id === selecionada.id ? 'selected' : '' %>><%= item.nome %></option>
+                        <% }); %>
+                    </select>
+                </div>
+            <% } %>
+            <div>
+                <label for="filter-ano" class="form-label">Ano de Referência:</label>
+                <select id="filter-ano" class="form-select">
+                    <% if (typeof distinctYears !== 'undefined' && distinctYears.length > 0) { %>
+                        <% distinctYears.forEach(ano => { %>
+                            <option value="<%= ano %>" <%= ano == selectedYear ? 'selected' : '' %>><%= ano %></option>
+                        <% }); %>
+                    <% } else { %>
+                        <option selected><%= selectedYear %></option>
+                    <% } %>
+                </select>
+            </div>
         </div>
     </div>
     <% tables.forEach(table => { %>

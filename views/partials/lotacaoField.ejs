@@ -1,11 +1,18 @@
 <%
-  const opcoes = (typeof lotacoes !== 'undefined' && lotacoes) ? lotacoes : ['Iguatu'];
-  const valor = typeof selecionada !== 'undefined' && selecionada ? selecionada : 'Iguatu';
+  const seccionalAtiva = typeof isSeccional !== 'undefined' ? Boolean(isSeccional) : true;
+  const opcoes = (typeof lotacoes !== 'undefined' && Array.isArray(lotacoes) && lotacoes.length) ? lotacoes : ['Iguatu'];
+  const padrao = (typeof defaultLotacao !== 'undefined' && defaultLotacao) ? defaultLotacao : opcoes[0];
+  const valor = (typeof selecionada !== 'undefined' && selecionada) ? selecionada : padrao;
   const campoId = typeof fieldId !== 'undefined' ? fieldId : 'lotacao';
 %>
 <label for="<%= campoId %>" class="form-label">Lotação:</label>
-<select name="lotacao" id="<%= campoId %>" class="form-select" required>
-  <% opcoes.forEach((nome) => { %>
-    <option value="<%= nome %>" <%= valor === nome ? 'selected' : '' %>><%= nome %></option>
-  <% }); %>
-</select>
+<% if (seccionalAtiva) { %>
+  <select name="lotacao" id="<%= campoId %>" class="form-select" required>
+    <% opcoes.forEach((nome) => { %>
+      <option value="<%= nome %>" <%= valor === nome ? 'selected' : '' %>><%= nome %></option>
+    <% }); %>
+  </select>
+<% } else { %>
+  <input type="text" id="<%= campoId %>" class="form-control" value="<%= padrao %>" readonly>
+  <input type="hidden" name="lotacao" value="<%= padrao %>">
+<% } %>

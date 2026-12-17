@@ -15,6 +15,16 @@ module.exports = (sequelize, DataTypes) => {
     nome: {
       type: DataTypes.STRING,
       allowNull: false,
+    },
+    delegacia_id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 1,
+    },
+    is_super_admin: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
     }
   }, {
     hooks: {
@@ -27,6 +37,12 @@ module.exports = (sequelize, DataTypes) => {
       }
     }
   });
+
+  Admin.associate = function (models) {
+    if (models.Delegacia) {
+      Admin.belongsTo(models.Delegacia, { foreignKey: 'delegacia_id' });
+    }
+  };
 
   return Admin;
 };

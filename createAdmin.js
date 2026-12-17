@@ -31,12 +31,12 @@ rl.question('Digite o email do admin (ex: driguatu@gmail.com): ', (email) => {
         if (existingAdmin) {
         
           // A senha será hasheada automaticamente pelo hook do model
-          await existingAdmin.update({ password: password, nome: nome });
+          await existingAdmin.update({ password: password, nome: nome, is_super_admin: true });
           
         } else {
        
           // A senha será hasheada automaticamente pelo hook do model
-          await Admin.create({ email, nome, password: password });
+          await Admin.create({ email, nome, password: password, delegacia_id: 1, is_super_admin: true });
         
         }
       } catch (error) {

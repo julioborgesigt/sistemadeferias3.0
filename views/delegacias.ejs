@@ -1,0 +1,239 @@
+<%- include('partials/header', { title: 'Criar delegacia' }) %>
+<%- include('partials/flashMessages') %>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h3 class="mb-1"><i class="bi bi-building-add me-2"></i>Criar delegacia</h3>
+    <p class="text-muted mb-0">Cadastre novas delegacias com ambiente isolado, administrador próprio e regras de plantão e cobertura configuradas.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-header">
+        <h5 class="card-title mb-0"><i class="bi bi-plus-circle me-2"></i>Nova delegacia</h5>
+      </div>
+      <div class="card-body">
+        <form action="/delegacias" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+          <h6 class="text-uppercase text-muted small fw-semibold mb-3">Dados da delegacia</h6>
+
+          <div class="mb-3">
+            <label for="delegacia_nome" class="form-label">Nome da delegacia:</label>
+            <input
+              type="text"
+              name="nome"
+              id="delegacia_nome"
+              class="form-control"
+              placeholder="Ex: Delegacia Municipal de Acopiara"
+              value="<%= old.nome || '' %>"
+              required
+              minlength="3"
+              maxlength="120"
+            >
+          </div>
+
+          <div class="mb-3">
+            <label for="delegacia_tipo" class="form-label">Tipo da delegacia:</label>
+            <select name="tipo" id="delegacia_tipo" class="form-select" required>
+              <option value="municipal" <%= old.tipo === 'municipal' ? 'selected' : '' %>>Municipal</option>
+              <option value="seccional" <%= old.tipo === 'seccional' ? 'selected' : '' %>>Seccional (abrange várias delegacias e possui coberturas)</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <div class="form-check form-switch">
+              <input
+                type="checkbox"
+                class="form-check-input"
+                id="delegacia_plantao"
+                name="possui_plantao"
+                value="1"
+                <%= old.possui_plantao === '1' || old.possui_plantao === 'on' || old.possui_plantao === true ? 'checked' : '' %>
+              >
+              <label class="form-check-label" for="delegacia_plantao">Possui plantão 24h integrado?</label>
+            </div>
+            <div class="form-text">
+              Marcado: habilita os 6 cargos (IPC, IPC-P, EPC, EPC-P, DPC e DPC-P). Desmarcado: utiliza apenas IPC, EPC e DPC.
+            </div>
+          </div>
+
+          <div class="mb-3" id="campo-lotacoes-seccional" style="display: none;">
+            <label for="lotacoes_texto" class="form-label">Delegacias vinculadas (lotações da Seccional):</label>
+            <textarea
+              name="lotacoes_texto"
+              id="lotacoes_texto"
+              rows="4"
+              class="form-control"
+              placeholder="Uma delegacia por linha (ou separadas por vírgula). Ex:&#10;Seccional&#10;Cidade A&#10;Cidade B"
+            ><%= old.lotacoes_texto || '' %></textarea>
+            <div class="form-text">
+              O administrador da seccional poderá adicionar ou remover lotações depois na tela de Coberturas.
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="pct_padrao" class="form-label">Percentual inicial de servidores de férias (1º período):</label>
+            <div class="input-group" style="max-width: 12rem;">
+              <input
+                type="number"
+                name="pct_padrao"
+                id="pct_padrao"
+                class="form-control"
+                min="0"
+                max="100"
+                value="<%= old.pct_padrao !== undefined && old.pct_padrao !== '' ? old.pct_padrao : 15 %>"
+                required
+              >
+              <span class="input-group-text">%</span>
+            </div>
+            <div class="form-text">Aplicado inicialmente a cada cargo ativo e ao limite geral da delegacia.</div>
+          </div>
+
+          <hr class="my-4">
+          <h6 class="text-uppercase text-muted small fw-semibold mb-3">Acesso do administrador da delegacia</h6>
+
+          <div class="mb-3">
+            <label for="admin_nome" class="form-label">Nome do administrador:</label>
+            <input
+              type="text"
+              name="admin_nome"
+              id="admin_nome"
+              class="form-control"
+              placeholder="Ex: Dr. João Silva"
+              value="<%= old.admin_nome || '' %>"
+              required
+            >
+          </div>
+
+          <div class="mb-3">
+            <label for="admin_email" class="form-label">E-mail de acesso:</label>
+            <input
+              type="email"
+              name="admin_email"
+              id="admin_email"
+              class="form-control"
+              placeholder="delegacia@policia.ce.gov.br"
+              value="<%= old.admin_email || '' %>"
+              required
+            >
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label for="admin_password" class="form-label">Senha:</label>
+              <input
+                type="password"
+                name="admin_password"
+                id="admin_password"
+                class="form-control"
+                minlength="8"
+                required
+              >
+              <div class="form-text">Mínimo de 8 caracteres.</div>
+            </div>
+            <div class="col-md-6">
+              <label for="admin_password_confirm" class="form-label">Confirmar senha:</label>
+              <input
+                type="password"
+                name="admin_password_confirm"
+                id="admin_password_confirm"
+                class="form-control"
+                minlength="8"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="d-grid">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-building-add me-2"></i>Criar delegacia
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0"><i class="bi bi-buildings me-2"></i>Delegacias cadastradas</h5>
+        <span class="badge bg-secondary"><%= delegacias.length %></span>
+      </div>
+      <div class="card-body">
+        <% if (!delegacias || !delegacias.length) { %>
+          <p class="text-muted mb-0">Nenhuma delegacia cadastrada.</p>
+        <% } else { %>
+          <div class="list-group">
+            <% delegacias.forEach((item) => { %>
+              <div class="list-group-item py-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                  <div>
+                    <h6 class="mb-1">
+                      <%= item.nome %>
+                      <% if (item.principal) { %>
+                        <span class="badge bg-primary ms-1">Principal</span>
+                      <% } %>
+                    </h6>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                      <span class="badge <%= item.tipo === 'seccional' ? 'bg-info-subtle text-info-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' %>">
+                        <%= item.tipo === 'seccional' ? 'Seccional' : 'Municipal' %>
+                      </span>
+                      <span class="badge <%= item.possui_plantao ? 'bg-success-subtle text-success-emphasis' : 'bg-light text-dark border' %>">
+                        <%= item.possui_plantao ? 'Com plantão (6 cargos)' : 'Sem plantão (3 cargos)' %>
+                      </span>
+                      <span class="badge bg-light text-dark border">
+                        <%= item.totalServidores %> servidor(es)
+                      </span>
+                    </div>
+                  </div>
+                  <div class="d-flex gap-1">
+                    <a href="/classification?delegacia=<%= encodeURIComponent(item.slug) %>" class="btn btn-outline-secondary btn-sm" target="_blank" title="Abrir classificação pública">
+                      <i class="bi bi-list-ol"></i> Classificação
+                    </a>
+                    <a href="/vacations/calendar-options?delegacia=<%= encodeURIComponent(item.slug) %>" class="btn btn-outline-secondary btn-sm" target="_blank" title="Abrir calendário público">
+                      <i class="bi bi-calendar-event"></i> Calendário
+                    </a>
+                  </div>
+                </div>
+
+                <div class="small text-muted">
+                  <strong>Cargos:</strong> <%= item.categoriasAtivas.join(', ') %>
+                </div>
+                <% if (item.tipo === 'seccional') { %>
+                  <div class="small text-muted">
+                    <strong>Lotações:</strong> <%= item.lotacoes.join(', ') %>
+                  </div>
+                <% } %>
+                <% if (item.Admins && item.Admins.length) { %>
+                  <div class="small text-muted mt-1">
+                    <strong>Admin(s):</strong>
+                    <%= item.Admins.map((a) => `${a.nome} (${a.email})`).join(', ') %>
+                  </div>
+                <% } %>
+              </div>
+            <% }); %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const tipoSelect = document.getElementById('delegacia_tipo');
+    const campoLotacoes = document.getElementById('campo-lotacoes-seccional');
+    if (!tipoSelect || !campoLotacoes) return;
+    const atualizarVisibilidade = () => {
+      campoLotacoes.style.display = tipoSelect.value === 'seccional' ? 'block' : 'none';
+    };
+    tipoSelect.addEventListener('change', atualizarVisibilidade);
+    atualizarVisibilidade();
+  })();
+</script>
+
+<%- include('partials/footer') %>

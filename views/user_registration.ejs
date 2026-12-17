@@ -22,17 +22,15 @@
                     </div>
                     <div class="col-md-4">
                         <label for="categoria" class="form-label">Categoria:</label>
-                        <select name="categoria" class="form-select" required>
-                            <option value="IPC" <%= old.categoria === 'IPC' ? 'selected' : '' %>>IPC</option>
-                            <option value="IPC-P" <%= old.categoria === 'IPC-P' ? 'selected' : '' %>>IPC-P</option>
-                            <option value="EPC" <%= old.categoria === 'EPC' ? 'selected' : '' %>>EPC</option>
-                            <option value="EPC-P" <%= old.categoria === 'EPC-P' ? 'selected' : '' %>>EPC-P</option>
-                            <option value="DPC" <%= old.categoria === 'DPC' ? 'selected' : '' %>>DPC</option>
-                            <option value="DPC-P" <%= old.categoria === 'DPC-P' ? 'selected' : '' %>>DPC-P</option>
+                        <% const categoriasDisponiveis = (typeof activeCategories !== 'undefined' && activeCategories && activeCategories.length) ? activeCategories : ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P']; %>
+                        <select name="categoria" id="categoria" class="form-select" required>
+                            <% categoriasDisponiveis.forEach((cat) => { %>
+                                <option value="<%= cat %>" <%= old.categoria === cat ? 'selected' : '' %>><%= cat %></option>
+                            <% }); %>
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <%- include('partials/lotacaoField', { selecionada: old.lotacao || 'Iguatu', fieldId: 'lotacao' }) %>
+                        <%- include('partials/lotacaoField', { selecionada: old.lotacao || (typeof defaultLotacao !== 'undefined' ? defaultLotacao : 'Iguatu'), fieldId: 'lotacao' }) %>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Ano de Referência:</label>

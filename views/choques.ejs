@@ -1,10 +1,19 @@
 <%- include('partials/header', { title: 'Choques e pendências' }) %>
 <%- include('partials/flashMessages') %>
 
+<% const mostrarChoquesCobertura = typeof seccional !== 'undefined' ? Boolean(seccional) : true; %>
+
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
   <div>
     <h3 class="mb-1">Choques e pendências</h3>
-    <p class="text-muted mb-0">Ano <%= ano %>. O choque entre lotações que se cobrem considera apenas DPCs.</p>
+    <p class="text-muted mb-0">
+      Ano <%= ano %>.
+      <% if (mostrarChoquesCobertura) { %>
+        O choque entre lotações que se cobrem considera apenas DPCs.
+      <% } else { %>
+        Acompanhamento de pendências de marcação e aprovações com choque de limite.
+      <% } %>
+    </p>
   </div>
   <div class="d-flex gap-2">
     <form method="GET" action="/vacations/choques" class="d-flex gap-2">
@@ -20,6 +29,7 @@
   </div>
 </div>
 
+<% if (mostrarChoquesCobertura) { %>
 <div class="card shadow-sm mb-4">
   <div class="card-header"><h5 class="mb-0">Choques entre DPCs de lotações que se cobrem</h5></div>
   <div class="card-body table-responsive">
@@ -51,6 +61,7 @@
     </table>
   </div>
 </div>
+<% } %>
 
 <div class="card shadow-sm mb-4">
   <div class="card-header"><h5 class="mb-0">Pendências de marcação</h5></div>
@@ -99,17 +110,23 @@
 <script>
   document.getElementById('download-choques').addEventListener('click', () => {
     const tabela = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return null;
       const linhas = [];
-      document.querySelectorAll(`#${id} tr`).forEach((tr) => {
+      el.querySelectorAll('tr').forEach((tr) => {
         const celulas = [...tr.children].map((celula) => celula.textContent.trim());
         if (celulas.length) linhas.push(celulas);
       });
       return linhas;
     };
-    const bloco = (titulo, id) => ([
-      { text: titulo, style: 'header', margin: [0, 12, 0, 6] },
-      { table: { headerRows: 1, body: tabela(id) }, layout: 'lightHorizontalLines' }
-    ]);
+    const bloco = (titulo, id) => {
+      const dados = tabela(id);
+      if (!dados || !dados.length) return [];
+      return [
+        { text: titulo, style: 'header', margin: [0, 12, 0, 6] },
+        { table: { headerRows: 1, body: dados }, layout: 'lightHorizontalLines' }
+      ];
+    };
     const docDefinition = {
       pageSize: 'A4',
       pageOrientation: 'landscape',

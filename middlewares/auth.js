@@ -60,8 +60,34 @@ function checkSessionTimeout(req, res, next) {
   next();
 }
 
+/**
+ * Middleware para garantir que apenas o administrador principal (super-admin)
+ * acesse funções administrativas globais, como "Criar delegacia".
+ */
+function ensureSuperAdmin(req, res, next) {
+  if (req.session && req.session.admin && req.session.admin.is_super_admin) {
+    return next();
+  }
+  logger.warn(`Unauthorized super-admin access attempt to ${req.url} by ${req.session?.admin?.email || 'anonymous'}`);
+  req.flash('error_msg', 'Acesso restrito ao administrador principal.');
+  return res.redirect('/users/dashboard');
+}
+
+/**
+ * Middleware para garantir que apenas delegacias do tipo Seccional acessem Coberturas.
+ */
+function ensureSeccional(req, res, next) {
+  if (req.delegacia && req.delegacia.tipo === constants.DELEGACIA_TIPOS.SECCIONAL) {
+    return next();
+  }
+  req.flash('error_msg', 'A função de coberturas está disponível apenas para delegacias seccionais.');
+  return res.redirect('/users/dashboard');
+}
+
 module.exports = {
   ensureAuthenticated,
+  ensureSuperAdmin,
+  ensureSeccional,
   redirectIfAuthenticated,
   checkSessionTimeout
 };

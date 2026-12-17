@@ -1,4 +1,4 @@
-// app.js - Sistema de Férias 3.0 (VERSÃO SEGURA)
+// app.js - Sistema de Férias 3.0 (VERSÃO SEGURA MULTI-DELEGACIA)
 require('dotenv').config();
 
 // Validação de variáveis de ambiente obrigatórias
@@ -20,7 +20,16 @@ const db = require('./models');
 const logger = require('./config/logger');
 const constants = require('./config/constants');
 const { countEfetivo, brazilToday } = require('./services/limitsService');
-const { LOTACOES, garantirParesPadrao } = require('./services/lotacaoService');
+const { garantirParesPadrao } = require('./services/lotacaoService');
+const {
+  DEFAULT_LOTACOES,
+  ensureDefaultDelegacia,
+  getActiveCategories,
+  getDefaultLotacao,
+  getLotacoes,
+  getOrCreateSettings,
+  isSeccional
+} = require('./services/delegaciaService');
 const SequelizeStore = require('connect-session-sequelize')(session.Store);
 
 const app = express();
@@ -90,7 +99,7 @@ doubleCsrf({
   ignoredMethods: ['GET', 'HEAD', 'OPTIONS']
 });
 
-// Middleware para disponibilizar mensagens flash, caminho atual e CSRF token nas views
+// Middleware para disponibilizar mensagens flash, caminho atual, delegacia ativa e CSRF token nas views
 app.use(async (req, res, next) => {
   try {
     res.locals.success_msg = req.flash('success_msg');
@@ -98,26 +107,59 @@ app.use(async (req, res, next) => {
     res.locals.admin = req.session.admin || null;
     res.locals.csrfToken = generateToken(req, res);
     res.locals.currentPath = req.path;
-    res.locals.assetVersion = '20261021-6';
-    res.locals.lotacoes = LOTACOES;
+    res.locals.assetVersion = '20261217-1';
+    res.locals.delegacia = null;
+    res.locals.isSeccional = false;
+    res.locals.activeCategories = [...constants.ALL_CATEGORIES];
+    res.locals.lotacoes = [...DEFAULT_LOTACOES];
+    res.locals.defaultLotacao = 'Iguatu';
     res.locals.settings = {};
     const hoje = brazilToday();
     res.locals.anoEfetivo = hoje.year;
-    res.locals.efetivoPorCargo = { IPC: 0, EPC: 0, DPC: 0 };
+    res.locals.efetivoPorCargo = {
+      'IPC': 0, 'IPC-P': 0, 'EPC': 0, 'EPC-P': 0, 'DPC': 0, 'DPC-P': 0, 'GERAL': 0
+    };
 
     if (req.session && req.session.admin) {
       try {
-        const settings = await db.Settings.findOne({ where: { id: 1 } });
+        // Hidrata sessões antigas criadas antes da atualização multi-delegacia
+        if (req.session.admin.delegacia_id === undefined || req.session.admin.is_super_admin === undefined) {
+          const adminRecord = await db.Admin.findByPk(req.session.admin.id);
+          if (adminRecord) {
+            req.session.admin.delegacia_id = Number(adminRecord.delegacia_id) || 1;
+            req.session.admin.is_super_admin = Boolean(adminRecord.is_super_admin);
+          } else {
+            req.session.admin.delegacia_id = 1;
+            req.session.admin.is_super_admin = false;
+          }
+          res.locals.admin = req.session.admin;
+        }
+
+        const delegaciaId = Number(req.session.admin.delegacia_id) || 1;
+        let delegacia = await db.Delegacia.findByPk(delegaciaId);
+        if (!delegacia) {
+          delegacia = await ensureDefaultDelegacia();
+        }
+
+        req.delegacia = delegacia;
+        res.locals.delegacia = delegacia;
+        res.locals.isSeccional = isSeccional(delegacia);
+        res.locals.activeCategories = getActiveCategories(delegacia);
+        res.locals.lotacoes = getLotacoes(delegacia);
+        res.locals.defaultLotacao = getDefaultLotacao(delegacia);
+
+        const settings = await getOrCreateSettings(delegacia.id);
         res.locals.settings = settings || {};
+
         const pessoas = await db.User.findAll({
           attributes: ['categoria'],
-          where: { ano_referencia: hoje.year },
+          where: { delegacia_id: delegacia.id, ano_referencia: hoje.year },
           raw: true
         });
         res.locals.efetivoPorCargo = countEfetivo(pessoas);
       } catch (error) {
-        logger.warn('Não foi possível carregar os limites para o menu do administrador.');
-        console.error('Falha ao carregar limites do menu:', error.message);
+        logger.warn('Não foi possível carregar os dados da delegacia para o menu do administrador.');
+        console.error('Falha ao carregar contexto da delegacia:', error.message);
         res.locals.settings = res.locals.settings || {};
       }
     }
@@ -131,12 +173,14 @@ app.use(async (req, res, next) => {
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const vacationRoutes = require('./routes/vacationRoutes');
+const delegaciaRoutes = require('./routes/delegaciaRoutes');
 const publicRoutes = require('./routes/publicRoutes');
 
 // Aplicar proteção CSRF nas rotas (exceto GET conforme configurado)
 app.use('/auth', authRoutes);
 app.use('/users', doubleCsrfProtection, userRoutes);
 app.use('/vacations', doubleCsrfProtection, vacationRoutes);
+app.use('/delegacias', doubleCsrfProtection, delegaciaRoutes);
 app.use('/', publicRoutes);
 
 app.get('/', (req, res) => {
@@ -155,7 +199,6 @@ app.use((req, res) => {
 
 // Tratamento global de erros
 app.use((err, req, res, next) => {
-  // Log do erro
   console.error("!!!!!!!!!! ERRO GLOBAL CAPTURADO !!!!!!!!!!", err);
   logger.logError(err, {
     url: req.url,
@@ -164,16 +207,12 @@ app.use((err, req, res, next) => {
     user: req.session?.admin?.email || 'anonymous'
   });
 
-  // Erro de CSRF
-
   if (err.code === 'EBADCSRFTOKEN' || err.message?.includes('csrf')) {
     req.flash('error_msg', constants.ERROR_MESSAGES.CSRF_INVALID);
-    // CORREÇÃO:
     const redirectUrl = req.get("Referrer") || "/";
     return res.redirect(redirectUrl);
   }
 
-  // Em produção, não expor detalhes do erro
   const errorMessage = process.env.NODE_ENV === 'production'
     ? constants.ERROR_MESSAGES.SERVER_ERROR
     : err.message;
@@ -205,10 +244,6 @@ async function describeModelTable(queryInterface, model, fallbacks) {
     }
   }
   throw lastError;
-}
-
-async function describeSettingsTable(queryInterface) {
-  return describeModelTable(queryInterface, db.Settings, ['Settings', 'settings']);
 }
 
 function columnExists(description, name) {
@@ -258,60 +293,135 @@ async function ensureModelColumns(model, fallbacks, columns) {
   }
 }
 
-async function ensureSchemaChanges() {
-  await ensureLimitColumns();
-  await ensureModelColumns(db.User, ['Users', 'users'], [
-    ['lotacao', "VARCHAR(80) NOT NULL DEFAULT 'Iguatu'"]
-  ]);
-  await ensureModelColumns(db.Vacation, ['Vacations', 'vacations'], [
-    ['aprovado_com_choque', 'TINYINT(1) NOT NULL DEFAULT 0'],
-    ['aviso_choque', 'TEXT NULL']
-  ]);
-  await garantirParesPadrao();
+async function ensureTenantIndexes() {
+  const queryInterface = db.sequelize.getQueryInterface();
+
+  // Atualiza índice único de Users de (matricula, ano_referencia) para (delegacia_id, matricula, ano_referencia)
+  try {
+    const { tableName: usersTable } = await describeModelTable(queryInterface, db.User, ['Users', 'users']);
+    const userIndexes = await queryInterface.showIndex(usersTable);
+
+    const hasMatriculaIndex = userIndexes.some((idx) => (
+      Array.isArray(idx.fields) && idx.fields.length === 1 && idx.fields[0].attribute === 'matricula'
+    ));
+    if (!hasMatriculaIndex) {
+      await queryInterface.addIndex(usersTable, ['matricula'], { name: 'idx_users_matricula' }).catch(() => {});
+    }
+
+    const oldUnique = userIndexes.find((idx) => (
+      idx.unique &&
+      Array.isArray(idx.fields) &&
+      idx.fields.length === 2 &&
+      idx.fields[0].attribute === 'matricula' &&
+      idx.fields[1].attribute === 'ano_referencia'
+    ));
+    if (oldUnique && oldUnique.name) {
+      await queryInterface.removeIndex(usersTable, oldUnique.name).catch((err) => {
+        console.warn(`Aviso ao remover índice antigo ${oldUnique.name} de ${usersTable}:`, err.message);
+      });
+    }
+
+    const hasNewUnique = userIndexes.some((idx) => (
+      idx.unique &&
+      Array.isArray(idx.fields) &&
+      idx.fields.length === 3 &&
+      idx.fields[0].attribute === 'delegacia_id' &&
+      idx.fields[1].attribute === 'matricula' &&
+      idx.fields[2].attribute === 'ano_referencia'
+    ));
+    if (!hasNewUnique) {
+      await queryInterface.addIndex(usersTable, ['delegacia_id', 'matricula', 'ano_referencia'], {
+        unique: true,
+        name: 'users_delegacia_matricula_ano_unique'
+      }).catch(() => {});
+    }
+  } catch (error) {
+    console.warn('Aviso ao ajustar índices de Users:', error.message);
+  }
+
+  // Atualiza índice único de Coberturas de (lotacao_a, lotacao_b) para (delegacia_id, lotacao_a, lotacao_b)
+  try {
+    const { tableName: cobTable } = await describeModelTable(queryInterface, db.Cobertura, ['Coberturas', 'coberturas']);
+    const cobIndexes = await queryInterface.showIndex(cobTable);
+
+    const oldCobUnique = cobIndexes.find((idx) => (
+      idx.unique &&
+      Array.isArray(idx.fields) &&
+      idx.fields.length === 2 &&
+      idx.fields[0].attribute === 'lotacao_a' &&
+      idx.fields[1].attribute === 'lotacao_b'
+    ));
+    if (oldCobUnique && oldCobUnique.name) {
+      await queryInterface.removeIndex(cobTable, oldCobUnique.name).catch(() => {});
+    }
+
+    const hasNewCobUnique = cobIndexes.some((idx) => (
+      idx.unique &&
+      Array.isArray(idx.fields) &&
+      idx.fields.length === 3 &&
+      idx.fields[0].attribute === 'delegacia_id' &&
+      idx.fields[1].attribute === 'lotacao_a' &&
+      idx.fields[2].attribute === 'lotacao_b'
+    ));
+    if (!hasNewCobUnique) {
+      await queryInterface.addIndex(cobTable, ['delegacia_id', 'lotacao_a', 'lotacao_b'], {
+        unique: true,
+        name: 'coberturas_delegacia_par_unique'
+      }).catch(() => {});
+    }
+  } catch (error) {
+    console.warn('Aviso ao ajustar índices de Coberturas:', error.message);
+  }
 }
 
 async function ensureLimitColumns() {
-  const queryInterface = db.sequelize.getQueryInterface();
-  const { tableName, description } = await describeSettingsTable(queryInterface);
-  const columns = [
+  await ensureModelColumns(db.Settings, ['Settings', 'settings'], [
+    ['delegacia_id', 'INT NOT NULL DEFAULT 1'],
     ['pct_primeiro_ipc', 'INT NOT NULL DEFAULT 15'],
+    ['pct_primeiro_ipc_p', 'INT NOT NULL DEFAULT 15'],
     ['pct_primeiro_epc', 'INT NOT NULL DEFAULT 15'],
+    ['pct_primeiro_epc_p', 'INT NOT NULL DEFAULT 15'],
     ['pct_primeiro_dpc', 'INT NOT NULL DEFAULT 15'],
+    ['pct_primeiro_dpc_p', 'INT NOT NULL DEFAULT 15'],
+    ['pct_primeiro_geral', 'INT NOT NULL DEFAULT 15'],
     ['max_seguintes_ipc', 'INT NULL'],
+    ['max_seguintes_ipc_p', 'INT NULL'],
     ['max_seguintes_epc', 'INT NULL'],
+    ['max_seguintes_epc_p', 'INT NULL'],
     ['max_seguintes_dpc', 'INT NULL'],
+    ['max_seguintes_dpc_p', 'INT NULL'],
+    ['max_seguintes_geral', 'INT NULL'],
     ['tolerancia_dias_ipc', 'INT NOT NULL DEFAULT 0'],
+    ['tolerancia_dias_ipc_p', 'INT NOT NULL DEFAULT 0'],
     ['tolerancia_dias_epc', 'INT NOT NULL DEFAULT 0'],
-    ['tolerancia_dias_dpc', 'INT NOT NULL DEFAULT 0']
-  ];
-  const missing = columns.filter(([name]) => !columnExists(description, name));
-  if (missing.length) {
-    const connection = await db.sequelize.connectionManager.getConnection({ type: 'write' });
-    try {
-      await queryOnConnection(connection, 'SET SESSION lock_wait_timeout = 8');
-      for (const [name, definition] of missing) {
-        try {
-          await queryOnConnection(connection, `ALTER TABLE \`${tableName}\` ADD COLUMN \`${name}\` ${definition}`);
-          console.log(`Coluna ${name} adicionada na tabela ${tableName}.`);
-        } catch (error) {
-          const code = error?.code || error?.original?.code || error?.parent?.code;
-          if (code === 'ER_DUP_FIELDNAME') continue;
-          console.error(`Não foi possível criar a coluna ${name}:`, error.message || error);
-          logger.error(`Não foi possível criar a coluna ${name}`, error);
-        }
-      }
-    } finally {
-      db.sequelize.connectionManager.releaseConnection(connection);
-    }
-  }
+    ['tolerancia_dias_epc_p', 'INT NOT NULL DEFAULT 0'],
+    ['tolerancia_dias_dpc', 'INT NOT NULL DEFAULT 0'],
+    ['tolerancia_dias_dpc_p', 'INT NOT NULL DEFAULT 0'],
+    ['tolerancia_dias_geral', 'INT NOT NULL DEFAULT 0']
+  ]);
+}
 
-  const refreshed = await queryInterface.describeTable(tableName);
-  for (const [name] of columns) {
-    if (!columnExists(refreshed, name) && db.Settings.rawAttributes[name]) {
-      db.Settings.removeAttribute(name);
-      console.error(`Coluna ${name} indisponível. O site continua no ar e esse limite fica no valor padrão.`);
-    }
-  }
+async function ensureSchemaChanges() {
+  await ensureLimitColumns();
+  await ensureModelColumns(db.Admin, ['Admins', 'admins'], [
+    ['delegacia_id', 'INT NOT NULL DEFAULT 1'],
+    ['is_super_admin', 'TINYINT(1) NOT NULL DEFAULT 0']
+  ]);
+  await ensureModelColumns(db.User, ['Users', 'users'], [
+    ['lotacao', "VARCHAR(80) NOT NULL DEFAULT 'Iguatu'"],
+    ['delegacia_id', 'INT NOT NULL DEFAULT 1']
+  ]);
+  await ensureModelColumns(db.Vacation, ['Vacations', 'vacations'], [
+    ['aprovado_com_choque', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['aviso_choque', 'TEXT NULL'],
+    ['delegacia_id', 'INT NOT NULL DEFAULT 1']
+  ]);
+  await ensureModelColumns(db.Cobertura, ['Coberturas', 'coberturas'], [
+    ['delegacia_id', 'INT NOT NULL DEFAULT 1']
+  ]);
+  await ensureTenantIndexes();
+  const principal = await ensureDefaultDelegacia();
+  await garantirParesPadrao(principal.id);
 }
 
 db.sequelize.sync()
@@ -322,8 +432,8 @@ db.sequelize.sync()
       logger.info(`🔒 Modo seguro: ${process.env.NODE_ENV === 'production' ? 'ATIVADO' : 'DESATIVADO'}`);
     });
     ensureSchemaChanges().catch((error) => {
-      console.error('Falha ao preparar o banco para lotação e limites:', error);
-      logger.error('Falha ao preparar o banco para lotação e limites', error);
+      console.error('Falha ao preparar o banco para multi-delegacia, lotação e limites:', error);
+      logger.error('Falha ao preparar o banco para multi-delegacia, lotação e limites', error);
     });
   })
   .catch(err => {

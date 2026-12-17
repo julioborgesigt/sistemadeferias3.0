@@ -16,10 +16,16 @@
     if (href === '/vacations/choques') {
       return pathNow.startsWith('/vacations/choques');
     }
+    if (href === '/delegacias') {
+      return pathNow.startsWith('/delegacias');
+    }
     return pathNow === href;
   };
   const itemClass = (href) => isCurrent(href) ? 'sidebar-link active' : 'sidebar-link';
   const adminName = (typeof admin !== 'undefined' && admin && admin.nome) ? admin.nome : '';
+  const isSuperAdmin = Boolean(typeof admin !== 'undefined' && admin && admin.is_super_admin);
+  const delegaciaAtual = (typeof delegacia !== 'undefined' && delegacia) ? delegacia : null;
+  const mostrarCoberturas = Boolean(typeof isSeccional !== 'undefined' ? isSeccional : (delegaciaAtual && delegaciaAtual.tipo === 'seccional'));
   const initials = adminName
     .split(/\s+/)
     .filter(Boolean)
@@ -34,7 +40,7 @@
       <span class="app-brand-mark" aria-hidden="true"><i class="bi bi-calendar2-check"></i></span>
       <span class="app-brand-text">
         <span class="app-brand-title">Sistema de Férias</span>
-        <span class="app-brand-subtitle">Servidores públicos</span>
+        <span class="app-brand-subtitle"><%= delegaciaAtual ? delegaciaAtual.nome : 'Servidores públicos' %></span>
       </span>
     </a>
     <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" aria-label="Fechar menu"></button>
@@ -46,7 +52,9 @@
         <span class="sidebar-user-avatar" aria-hidden="true"><%= initials %></span>
         <span class="sidebar-user-meta">
           <span class="sidebar-user-name"><%= adminName %></span>
-          <span class="sidebar-user-role">Administrador</span>
+          <span class="sidebar-user-role">
+            Administrador<% if (delegaciaAtual) { %> · <%= delegaciaAtual.tipo === 'seccional' ? 'Seccional' : 'Municipal' %><% } %>
+          </span>
         </span>
       </div>
     <% } else { %>
@@ -102,14 +110,22 @@
           <i class="bi bi-sliders2" aria-hidden="true"></i>
           <span>Configurar limites</span>
         </button>
-        <a class="<%= itemClass('/users/coberturas') %>" href="/users/coberturas" <%= isCurrent('/users/coberturas') ? 'aria-current="page"' : '' %>>
-          <i class="bi bi-diagram-3" aria-hidden="true"></i>
-          <span>Coberturas</span>
-        </a>
+        <% if (mostrarCoberturas) { %>
+          <a class="<%= itemClass('/users/coberturas') %>" href="/users/coberturas" <%= isCurrent('/users/coberturas') ? 'aria-current="page"' : '' %>>
+            <i class="bi bi-diagram-3" aria-hidden="true"></i>
+            <span>Coberturas</span>
+          </a>
+        <% } %>
         <a class="<%= itemClass('/vacations/choques') %>" href="/vacations/choques" <%= isCurrent('/vacations/choques') ? 'aria-current="page"' : '' %>>
           <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
           <span>Choques e pendências</span>
         </a>
+        <% if (isSuperAdmin) { %>
+          <a class="<%= itemClass('/delegacias') %>" href="/delegacias" <%= isCurrent('/delegacias') ? 'aria-current="page"' : '' %>>
+            <i class="bi bi-building-add" aria-hidden="true"></i>
+            <span>Criar delegacia</span>
+          </a>
+        <% } %>
         <div class="sidebar-divider" role="separator"></div>
         <button type="button" class="sidebar-link sidebar-link-caution" data-bs-toggle="modal" data-bs-target="#resetVacationsModal">
           <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>

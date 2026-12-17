@@ -19,14 +19,21 @@ module.exports = (sequelize, DataTypes) => {
     periodo_aquisitivo_fim: { type: DataTypes.DATE, allowNull: false },
     classificacao: { type: DataTypes.INTEGER, allowNull: true },
     categoria: { type: DataTypes.ENUM('IPC', 'EPC', 'DPC', 'IPC-P', 'EPC-P', 'DPC-P'), allowNull: false },
-    lotacao: { type: DataTypes.STRING(80), allowNull: false, defaultValue: 'Iguatu' }
+    lotacao: { type: DataTypes.STRING(80), allowNull: false, defaultValue: 'Iguatu' },
+    delegacia_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 }
   }, {
     // O bloco 'hooks' foi completamente removido
-    indexes: [{ unique: true, fields: ['matricula', 'ano_referencia'] }]
+    indexes: [
+      { unique: true, name: 'users_delegacia_matricula_ano_unique', fields: ['delegacia_id', 'matricula', 'ano_referencia'] },
+      { name: 'idx_users_matricula', fields: ['matricula'] }
+    ]
   });
 
   User.associate = function(models) {
-    User.hasMany(models.Vacation, { foreignKey: 'matricula', sourceKey: 'matricula' });
+    User.hasMany(models.Vacation, { foreignKey: 'matricula', sourceKey: 'matricula', constraints: false });
+    if (models.Delegacia) {
+      User.belongsTo(models.Delegacia, { foreignKey: 'delegacia_id' });
+    }
   };
   
   return User;

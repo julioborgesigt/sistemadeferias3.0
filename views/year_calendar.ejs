@@ -1,10 +1,19 @@
 <%- include('partials/header', { title: `Calendário ${category} ${year}` }) %>
 
+<%
+  const selecionada = typeof delegaciaSelecionada !== 'undefined' ? delegaciaSelecionada : null;
+  const backUrl = selecionada ? `/vacations/calendar-options?delegacia=${encodeURIComponent(selecionada.slug)}` : '/vacations/calendar-options';
+%>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h3 class="mb-0">Calendário Anual de Férias - <%= category %> - <%= year %></h3>
+    <div>
+        <h3 class="mb-0">Calendário Anual de Férias - <%= category %> - <%= year %></h3>
+        <% if (selecionada) { %>
+            <p class="text-muted mb-0"><%= selecionada.nome %></p>
+        <% } %>
+    </div>
     <div>
         <button class="btn btn-primary" id="download-calendar-pdf"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button>
-        <a href="/vacations/calendar-options" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
+        <a href="<%= backUrl %>" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
     </div>
 </div>
 
