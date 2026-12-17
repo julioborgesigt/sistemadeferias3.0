@@ -7,9 +7,9 @@
   const categorias = (typeof calendarCategories !== 'undefined' && Array.isArray(calendarCategories) && calendarCategories.length)
     ? calendarCategories
     : [
-        { categoria: 'IPC', btnClass: 'btn-primary' },
-        { categoria: 'EPC', btnClass: 'btn-success' },
-        { categoria: 'DPC', btnClass: 'btn-danger' }
+        { categoria: 'OIP-I/E', btnClass: 'btn-primary' },
+        { categoria: 'OIP-C/E', btnClass: 'btn-success' },
+        { categoria: 'DPC-E', btnClass: 'btn-danger' }
       ];
   const delegaciaParam = selecionada ? `&delegacia=${encodeURIComponent(selecionada.slug)}` : '';
   const allCategoriesQuery = categorias.map((c) => `&category=${encodeURIComponent(c.categoria)}`).join('');

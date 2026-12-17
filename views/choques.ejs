@@ -9,7 +9,7 @@
     <p class="text-muted mb-0">
       Ano <%= ano %>.
       <% if (mostrarChoquesCobertura) { %>
-        O choque entre lotações que se cobrem considera apenas DPCs.
+        O choque entre lotações que se cobrem considera apenas DPC-E e DPC-P.
       <% } else { %>
         Acompanhamento de pendências de marcação e aprovações com choque de limite.
       <% } %>
@@ -31,7 +31,7 @@
 
 <% if (mostrarChoquesCobertura) { %>
 <div class="card shadow-sm mb-4">
-  <div class="card-header"><h5 class="mb-0">Choques entre DPCs de lotações que se cobrem</h5></div>
+  <div class="card-header"><h5 class="mb-0">Choques entre DPC-E e DPC-P de lotações que se cobrem</h5></div>
   <div class="card-body table-responsive">
     <table class="table table-sm" id="tabela-choques">
       <thead>

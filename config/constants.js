@@ -37,16 +37,25 @@ module.exports = {
 
   // Categorias de usuários
   USER_CATEGORIES: {
-    IPC: 'IPC',
-    IPC_P: 'IPC-P',
-    EPC: 'EPC',
-    EPC_P: 'EPC-P',
-    DPC: 'DPC',
+    OIP_I_E: 'OIP-I/E',
+    OIP_I_P: 'OIP-I/P',
+    OIP_C_E: 'OIP-C/E',
+    OIP_C_P: 'OIP-C/P',
+    DPC_E: 'DPC-E',
     DPC_P: 'DPC-P'
   },
 
-  BASE_CATEGORIES: ['IPC', 'EPC', 'DPC'],
-  ALL_CATEGORIES: ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P'],
+  LEGACY_CATEGORY_MAP: {
+    'IPC': 'OIP-I/E',
+    'IPC-P': 'OIP-I/P',
+    'EPC': 'OIP-C/E',
+    'EPC-P': 'OIP-C/P',
+    'DPC': 'DPC-E',
+    'DPC-P': 'DPC-P'
+  },
+
+  BASE_CATEGORIES: ['OIP-I/E', 'OIP-C/E', 'DPC-E'],
+  ALL_CATEGORIES: ['OIP-I/E', 'OIP-I/P', 'OIP-C/E', 'OIP-C/P', 'DPC-E', 'DPC-P'],
 
   DELEGACIA_TIPOS: {
     SECCIONAL: 'seccional',

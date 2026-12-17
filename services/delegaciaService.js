@@ -18,53 +18,53 @@ const DEFAULT_LOTACOES = [
 ];
 
 const CATEGORY_METADATA = {
-  'IPC': {
-    categoria: 'IPC',
+  'OIP-I/E': {
+    categoria: 'OIP-I/E',
     key: 'ipc',
-    tableId: 'ipcTable',
-    downloadId: 'ipc',
-    dashboardTitle: 'Férias IPC(s)',
-    classificationTitle: 'Classificação IPC(s)',
+    tableId: 'oip_i_eTable',
+    downloadId: 'oip_i_e',
+    dashboardTitle: 'Férias OIP-I/E',
+    classificationTitle: 'Classificação OIP-I/E',
     btnClass: 'btn-primary',
     isPlantao: false
   },
-  'IPC-P': {
-    categoria: 'IPC-P',
+  'OIP-I/P': {
+    categoria: 'OIP-I/P',
     key: 'ipc_p',
-    tableId: 'ipc_pTable',
-    downloadId: 'ipc_p',
-    dashboardTitle: 'Férias IPCs-P',
-    classificationTitle: 'Classificação IPCs-P',
+    tableId: 'oip_i_pTable',
+    downloadId: 'oip_i_p',
+    dashboardTitle: 'Férias OIP-I/P',
+    classificationTitle: 'Classificação OIP-I/P',
     btnClass: 'btn-outline-primary',
     isPlantao: true
   },
-  'EPC': {
-    categoria: 'EPC',
+  'OIP-C/E': {
+    categoria: 'OIP-C/E',
     key: 'epc',
-    tableId: 'epcTable',
-    downloadId: 'epc',
-    dashboardTitle: 'Férias EPC(s)',
-    classificationTitle: 'Classificação EPC(s)',
+    tableId: 'oip_c_eTable',
+    downloadId: 'oip_c_e',
+    dashboardTitle: 'Férias OIP-C/E',
+    classificationTitle: 'Classificação OIP-C/E',
     btnClass: 'btn-success',
     isPlantao: false
   },
-  'EPC-P': {
-    categoria: 'EPC-P',
+  'OIP-C/P': {
+    categoria: 'OIP-C/P',
     key: 'epc_p',
-    tableId: 'epc_pTable',
-    downloadId: 'epc_p',
-    dashboardTitle: 'Férias EPCs-P',
-    classificationTitle: 'Classificação EPCs-P',
+    tableId: 'oip_c_pTable',
+    downloadId: 'oip_c_p',
+    dashboardTitle: 'Férias OIP-C/P',
+    classificationTitle: 'Classificação OIP-C/P',
     btnClass: 'btn-outline-success',
     isPlantao: true
   },
-  'DPC': {
-    categoria: 'DPC',
+  'DPC-E': {
+    categoria: 'DPC-E',
     key: 'dpc',
-    tableId: 'dpcTable',
-    downloadId: 'dpc',
-    dashboardTitle: 'Férias DPC(s)',
-    classificationTitle: 'Classificação DPC(s)',
+    tableId: 'dpc_eTable',
+    downloadId: 'dpc_e',
+    dashboardTitle: 'Férias DPC-E',
+    classificationTitle: 'Classificação DPC-E',
     btnClass: 'btn-danger',
     isPlantao: false
   },
@@ -73,8 +73,8 @@ const CATEGORY_METADATA = {
     key: 'dpc_p',
     tableId: 'dpc_pTable',
     downloadId: 'dpc_p',
-    dashboardTitle: 'Férias DPCs-P',
-    classificationTitle: 'Classificação DPCs-P',
+    dashboardTitle: 'Férias DPC-P',
+    classificationTitle: 'Classificação DPC-P',
     btnClass: 'btn-outline-danger',
     isPlantao: true
   }
@@ -143,15 +143,18 @@ function getCategoriesForDisplay(delegacia, users = []) {
   const active = getActiveCategories(delegacia);
   const existingSet = new Set(active);
   for (const user of users) {
-    if (user && user.categoria && CATEGORY_METADATA[user.categoria] && !existingSet.has(user.categoria)) {
-      existingSet.add(user.categoria);
+    if (!user || !user.categoria) continue;
+    const mapped = constants.LEGACY_CATEGORY_MAP[user.categoria] || user.categoria;
+    if (CATEGORY_METADATA[mapped] && !existingSet.has(mapped)) {
+      existingSet.add(mapped);
     }
   }
   return constants.ALL_CATEGORIES.filter((cat) => existingSet.has(cat));
 }
 
 function getCategoryMeta(categoria) {
-  return CATEGORY_METADATA[categoria] || null;
+  const mapped = constants.LEGACY_CATEGORY_MAP[categoria] || categoria;
+  return CATEGORY_METADATA[mapped] || null;
 }
 
 function getLotacoes(delegacia) {

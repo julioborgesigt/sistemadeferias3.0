@@ -22,7 +22,7 @@
                     </div>
                     <div class="col-md-4">
                         <label for="categoria" class="form-label">Categoria:</label>
-                        <% const categoriasDisponiveis = (typeof activeCategories !== 'undefined' && activeCategories && activeCategories.length) ? activeCategories : ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P']; %>
+                        <% const categoriasDisponiveis = (typeof activeCategories !== 'undefined' && activeCategories && activeCategories.length) ? activeCategories : ['OIP-I/E', 'OIP-I/P', 'OIP-C/E', 'OIP-C/P', 'DPC-E', 'DPC-P']; %>
                         <select name="categoria" id="categoria" class="form-select" required>
                             <% categoriasDisponiveis.forEach((cat) => { %>
                                 <option value="<%= cat %>" <%= old.categoria === cat ? 'selected' : '' %>><%= cat %></option>

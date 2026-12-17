@@ -15,7 +15,7 @@
             </div>
             <div class="col-md-6">
                 <label for="edit_categoria" class="form-label">Categoria:</label>
-                <% const categoriasEdicao = (typeof categoriesForSelect !== 'undefined' && categoriesForSelect && categoriesForSelect.length) ? categoriesForSelect : ((typeof activeCategories !== 'undefined' && activeCategories) ? activeCategories : ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P']); %>
+                <% const categoriasEdicao = (typeof categoriesForSelect !== 'undefined' && categoriesForSelect && categoriesForSelect.length) ? categoriesForSelect : ((typeof activeCategories !== 'undefined' && activeCategories) ? activeCategories : ['OIP-I/E', 'OIP-I/P', 'OIP-C/E', 'OIP-C/P', 'DPC-E', 'DPC-P']); %>
                 <select name="categoria" id="edit_categoria" class="form-select">
                     <% categoriasEdicao.forEach((cat) => { %>
                         <option value="<%= cat %>" <%= user.categoria === cat ? 'selected' : '' %>><%= cat %></option>

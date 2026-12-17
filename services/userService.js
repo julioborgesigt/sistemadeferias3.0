@@ -30,10 +30,14 @@ function lotacaoInformada(valor, delegacia) {
   return lotacao;
 }
 
+const constants = require('../config/constants');
+
 function validarCategoria(categoria, delegacia, categoriaAtual = null) {
+  const normalizada = constants.LEGACY_CATEGORY_MAP[categoria] || categoria;
+  const atualNormalizada = categoriaAtual ? (constants.LEGACY_CATEGORY_MAP[categoriaAtual] || categoriaAtual) : null;
   const permitidas = getActiveCategories(delegacia);
-  if (permitidas.includes(categoria)) return categoria;
-  if (categoriaAtual && categoria === categoriaAtual) return categoria;
+  if (permitidas.includes(normalizada)) return normalizada;
+  if (atualNormalizada && normalizada === atualNormalizada) return normalizada;
   throw new Error('O cargo selecionado não está habilitado para esta delegacia.');
 }
 

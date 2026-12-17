@@ -1,17 +1,17 @@
 <%
   const efetivo = (typeof efetivoPorCargo !== 'undefined' && efetivoPorCargo)
     ? efetivoPorCargo
-    : { 'IPC': 0, 'IPC-P': 0, 'EPC': 0, 'EPC-P': 0, 'DPC': 0, 'DPC-P': 0, 'GERAL': 0 };
+    : { 'OIP-I/E': 0, 'OIP-I/P': 0, 'OIP-C/E': 0, 'OIP-C/P': 0, 'DPC-E': 0, 'DPC-P': 0, 'GERAL': 0 };
   const ano = (typeof anoEfetivo !== 'undefined') ? anoEfetivo : new Date().getFullYear();
   const categoriasAtivas = (typeof activeCategories !== 'undefined' && Array.isArray(activeCategories) && activeCategories.length)
     ? activeCategories
-    : ['IPC', 'IPC-P', 'EPC', 'EPC-P', 'DPC', 'DPC-P'];
+    : ['OIP-I/E', 'OIP-I/P', 'OIP-C/E', 'OIP-C/P', 'DPC-E', 'DPC-P'];
   const suffixMap = {
-    'IPC': 'ipc',
-    'IPC-P': 'ipc_p',
-    'EPC': 'epc',
-    'EPC-P': 'epc_p',
-    'DPC': 'dpc',
+    'OIP-I/E': 'ipc',
+    'OIP-I/P': 'ipc_p',
+    'OIP-C/E': 'epc',
+    'OIP-C/P': 'epc_p',
+    'DPC-E': 'dpc',
     'DPC-P': 'dpc_p',
     'GERAL': 'geral'
   };

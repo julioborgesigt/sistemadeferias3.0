@@ -6,7 +6,7 @@ const constants = require('../config/constants');
 /**
  * Atualiza a classificação dos usuários no banco de dados.
  * A classificação é calculada separadamente para cada delegacia,
- * cada cargo individual (IPC, IPC-P, EPC, EPC-P, DPC, DPC-P)
+ * cada cargo individual (OIP-I/E, OIP-I/P, OIP-C/E, OIP-C/P, DPC-E, DPC-P)
  * e cada ano de referência, com base nas regras de prioridade.
  */
 async function updateUserClassification(delegaciaId = null) {

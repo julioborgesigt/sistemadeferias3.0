@@ -72,31 +72,31 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 15,
-      comment: 'Percentual do efetivo de IPC que pode iniciar o 1º período ou período único no mesmo mês.'
+      comment: 'Percentual do efetivo de OIP-I/E que pode iniciar o 1º período ou período único no mesmo mês.'
     },
     pct_primeiro_ipc_p: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 15,
-      comment: 'Percentual do efetivo de IPC-P que pode iniciar o 1º período ou período único no mesmo mês.'
+      comment: 'Percentual do efetivo de OIP-I/P que pode iniciar o 1º período ou período único no mesmo mês.'
     },
     pct_primeiro_epc: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 15,
-      comment: 'Percentual do efetivo de EPC que pode iniciar o 1º período ou período único no mesmo mês.'
+      comment: 'Percentual do efetivo de OIP-C/E que pode iniciar o 1º período ou período único no mesmo mês.'
     },
     pct_primeiro_epc_p: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 15,
-      comment: 'Percentual do efetivo de EPC-P que pode iniciar o 1º período ou período único no mesmo mês.'
+      comment: 'Percentual do efetivo de OIP-C/P que pode iniciar o 1º período ou período único no mesmo mês.'
     },
     pct_primeiro_dpc: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 15,
-      comment: 'Percentual do efetivo de DPC que pode iniciar o 1º período ou período único no mesmo mês.'
+      comment: 'Percentual do efetivo de DPC-E que pode iniciar o 1º período ou período único no mesmo mês.'
     },
     pct_primeiro_dpc_p: {
       type: DataTypes.INTEGER,
@@ -114,27 +114,27 @@ module.exports = (sequelize, DataTypes) => {
     max_seguintes_ipc: {
       type: DataTypes.INTEGER,
       allowNull: true,
-      comment: 'Máximo de servidores de IPC em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
+      comment: 'Máximo de servidores de OIP-I/E em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
     },
     max_seguintes_ipc_p: {
       type: DataTypes.INTEGER,
       allowNull: true,
-      comment: 'Máximo de servidores de IPC-P em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
+      comment: 'Máximo de servidores de OIP-I/P em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
     },
     max_seguintes_epc: {
       type: DataTypes.INTEGER,
       allowNull: true,
-      comment: 'Máximo de servidores de EPC em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
+      comment: 'Máximo de servidores de OIP-C/E em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
     },
     max_seguintes_epc_p: {
       type: DataTypes.INTEGER,
       allowNull: true,
-      comment: 'Máximo de servidores de EPC-P em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
+      comment: 'Máximo de servidores de OIP-C/P em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
     },
     max_seguintes_dpc: {
       type: DataTypes.INTEGER,
       allowNull: true,
-      comment: 'Máximo de servidores de DPC em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
+      comment: 'Máximo de servidores de DPC-E em 2º ou 3º período ao mesmo tempo. Nulo usa 20% do efetivo.'
     },
     max_seguintes_dpc_p: {
       type: DataTypes.INTEGER,
@@ -151,31 +151,31 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
-      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo IPC.'
+      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo OIP-I/E.'
     },
     tolerancia_dias_ipc_p: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
-      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo IPC-P.'
+      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo OIP-I/P.'
     },
     tolerancia_dias_epc: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
-      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo EPC.'
+      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo OIP-C/E.'
     },
     tolerancia_dias_epc_p: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
-      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo EPC-P.'
+      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo OIP-C/P.'
     },
     tolerancia_dias_dpc: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
-      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo DPC.'
+      comment: 'Dias úteis de choque ignorados entre férias de servidores do cargo DPC-E.'
     },
     tolerancia_dias_dpc_p: {
       type: DataTypes.INTEGER,
