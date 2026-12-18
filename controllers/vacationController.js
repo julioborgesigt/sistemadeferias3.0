@@ -328,11 +328,22 @@ async function showCalendarOptions(req, res) {
     const { delegacia, delegacias, lockedToAdmin } = await resolveDelegaciaForPublic(req);
     const activeCategories = getActiveCategories(delegacia);
     const calendarCategories = activeCategories.map((cat) => getCategoryMeta(cat)).filter(Boolean);
+
+    const pairedDefs = [
+      { label: 'OIP-I/E + OIP-I/P', categories: ['OIP-I/E', 'OIP-I/P'], btnClass: 'btn-primary' },
+      { label: 'OIP-C/E + OIP-C/P', categories: ['OIP-C/E', 'OIP-C/P'], btnClass: 'btn-success' },
+      { label: 'DPC-E + DPC-P', categories: ['DPC-E', 'DPC-P'], btnClass: 'btn-danger' }
+    ];
+    const calendarGroups = pairedDefs.filter((group) => (
+      group.categories.every((cat) => activeCategories.includes(cat))
+    ));
+
     res.render('calendar_options', {
       delegaciaSelecionada: delegacia,
       delegacias,
       lockedToAdmin,
-      calendarCategories
+      calendarCategories,
+      calendarGroups
     });
   } catch (error) {
     console.error('Erro ao carregar opções de calendário:', error);
