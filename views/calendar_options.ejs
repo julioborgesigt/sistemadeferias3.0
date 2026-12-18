@@ -11,6 +11,9 @@
         { categoria: 'OIP-C/E', btnClass: 'btn-success' },
         { categoria: 'DPC-E', btnClass: 'btn-danger' }
       ];
+  const gruposCombinados = (typeof calendarGroups !== 'undefined' && Array.isArray(calendarGroups))
+    ? calendarGroups
+    : [];
   const delegaciaParam = selecionada ? `&delegacia=${encodeURIComponent(selecionada.slug)}` : '';
   const allCategoriesQuery = categorias.map((c) => `&category=${encodeURIComponent(c.categoria)}`).join('');
 %>
@@ -36,7 +39,7 @@
                 <p class="fw-semibold text-primary mb-2"><%= selecionada.nome %></p>
             <% } %>
 
-            <p class="card-text text-muted">Selecione o cargo (ou visão geral) e o ano que deseja visualizar.</p>
+            <p class="card-text text-muted">Selecione o cargo individual, os cargos agrupados (Expediente + Plantão) ou a visão geral do ano que deseja visualizar.</p>
 
             <div class="row justify-content-center g-3 mt-3">
                 <%
@@ -47,6 +50,7 @@
                 %>
                     <div class="col-12">
                         <h5>Ano de <%= year %></h5>
+
                         <div class="d-flex flex-wrap gap-2 justify-content-center">
                             <% categorias.forEach(item => { %>
                                 <a href="/vacations/year-calendar?year=<%= year %>&category=<%= encodeURIComponent(item.categoria) %><%= delegaciaParam %>"
@@ -54,11 +58,29 @@
                                     <%= item.categoria %>
                                 </a>
                             <% }); %>
-                            <a href="/vacations/year-calendar?year=<%= year %><%= allCategoriesQuery %><%= delegaciaParam %>"
-                               class="btn btn-dark">
-                                Geral (Todos)
-                            </a>
+                            <% if (!gruposCombinados.length) { %>
+                                <a href="/vacations/year-calendar?year=<%= year %><%= allCategoriesQuery %><%= delegaciaParam %>"
+                                   class="btn btn-dark">
+                                    Geral (Todos)
+                                </a>
+                            <% } %>
                         </div>
+
+                        <% if (gruposCombinados.length) { %>
+                            <div class="d-flex flex-wrap gap-2 justify-content-center mt-2">
+                                <% gruposCombinados.forEach(group => { %>
+                                    <% const groupQuery = group.categories.map((cat) => `&category=${encodeURIComponent(cat)}`).join(''); %>
+                                    <a href="/vacations/year-calendar?year=<%= year %><%= groupQuery %><%= delegaciaParam %>"
+                                       class="btn btn-sm <%= group.btnClass %>">
+                                        <i class="bi bi-people-fill me-1"></i><%= group.label %>
+                                    </a>
+                                <% }); %>
+                                <a href="/vacations/year-calendar?year=<%= year %><%= allCategoriesQuery %><%= delegaciaParam %>"
+                                   class="btn btn-sm btn-dark">
+                                    <i class="bi bi-calendar3 me-1"></i>Geral (Todos)
+                                </a>
+                            </div>
+                        <% } %>
                     </div>
                     <% if (year < years[years.length - 1]) { %>
                         <hr class="my-3">
