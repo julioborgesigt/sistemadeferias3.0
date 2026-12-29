@@ -2,8 +2,17 @@
 
 <%
   const selecionada = typeof delegaciaSelecionada !== 'undefined' ? delegaciaSelecionada : null;
+  const delegaciaParam = selecionada ? `&delegacia=${encodeURIComponent(selecionada.slug)}` : '';
   const backUrl = selecionada ? `/vacations/calendar-options?delegacia=${encodeURIComponent(selecionada.slug)}` : '/vacations/calendar-options';
+  const categoriasAtivas = (typeof activeCategories !== 'undefined' && Array.isArray(activeCategories)) ? activeCategories : [];
+  const categoriasSelecionadas = (typeof selectedCategories !== 'undefined' && Array.isArray(selectedCategories)) ? selectedCategories : [];
+  const grupos = (typeof calendarGroups !== 'undefined' && Array.isArray(calendarGroups)) ? calendarGroups : [];
+  const grupoAtual = typeof activeGroup !== 'undefined' ? activeGroup : null;
+  const todosMarcados = typeof isAllSelected !== 'undefined' ? Boolean(isAllSelected) : false;
+  const buildUrl = (cats) => `/vacations/year-calendar?year=${encodeURIComponent(year)}${cats.map((c) => `&category=${encodeURIComponent(c)}`).join('')}${delegaciaParam}`;
+  const isExactSelection = (cats) => cats.length === categoriasSelecionadas.length && cats.every((c) => categoriasSelecionadas.includes(c));
 %>
+
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h3 class="mb-0">Calendário Anual de Férias - <%= category %> - <%= year %></h3>
@@ -16,6 +25,68 @@
         <a href="<%= backUrl %>" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
     </div>
 </div>
+
+<% if (categoriasAtivas.length > 0) { %>
+<div class="card shadow-sm mb-4">
+    <div class="card-body py-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <% if (grupoAtual && grupoAtual.categories.length > 1) { %>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="small fw-semibold text-muted"><i class="bi bi-funnel-fill me-1"></i>Filtrar <%= grupoAtual.display %>:</span>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar expediente e plantão">
+                        <a href="<%= buildUrl(grupoAtual.categories) %>"
+                           class="btn <%= isExactSelection(grupoAtual.categories) ? grupoAtual.btnClass : grupoAtual.outlineClass %>">
+                            <%= grupoAtual.categories.join(' + ') %> (Ambos)
+                        </a>
+                        <% grupoAtual.categories.forEach((cat) => { %>
+                            <a href="<%= buildUrl([cat]) %>"
+                               class="btn <%= isExactSelection([cat]) ? grupoAtual.btnClass : grupoAtual.outlineClass %>">
+                                Somente <%= cat %>
+                            </a>
+                        <% }); %>
+                    </div>
+                </div>
+            <% } else if (categoriasAtivas.length > 1) { %>
+                <form method="GET" action="/vacations/year-calendar" class="d-flex flex-wrap align-items-center gap-2 mb-0">
+                    <input type="hidden" name="year" value="<%= year %>">
+                    <% if (selecionada) { %>
+                        <input type="hidden" name="delegacia" value="<%= selecionada.slug %>">
+                    <% } %>
+                    <span class="small fw-semibold text-muted"><i class="bi bi-funnel-fill me-1"></i>Cargos:</span>
+                    <% categoriasAtivas.forEach((cat, idx) => { %>
+                        <div class="form-check form-check-inline mb-0">
+                            <input
+                                class="form-check-input"
+                                type="checkbox"
+                                name="category"
+                                value="<%= cat %>"
+                                id="cal-cat-<%= idx %>"
+                                <%= categoriasSelecionadas.includes(cat) ? 'checked' : '' %>
+                            >
+                            <label class="form-check-label small" for="cal-cat-<%= idx %>"><%= cat %></label>
+                        </div>
+                    <% }); %>
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Aplicar</button>
+                </form>
+            <% } %>
+
+            <div class="d-flex flex-wrap align-items-center gap-1">
+                <span class="small text-muted me-1">Alternar:</span>
+                <% grupos.forEach((group) => { %>
+                    <a href="<%= buildUrl(group.categories) %>"
+                       class="btn btn-sm <%= grupoAtual && grupoAtual.key === group.key ? group.btnClass : group.outlineClass %>">
+                        <%= group.display %>
+                    </a>
+                <% }); %>
+                <a href="<%= buildUrl(categoriasAtivas) %>"
+                   class="btn btn-sm <%= todosMarcados ? 'btn-dark' : 'btn-outline-dark' %>">
+                    Geral
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<% } %>
 
 <div id="calendar-container-to-print">
 <% const monthNames = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']; %>

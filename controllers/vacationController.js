@@ -228,6 +228,67 @@ async function updateVacation(req, res) {
   }
 }
 
+function buildCalendarGroups(activeCategories) {
+  const defs = [
+    {
+      key: 'OIP-I',
+      groupLabel: 'Grupo OIP-I',
+      singleLabel: 'OIP-I/E',
+      candidates: ['OIP-I/E', 'OIP-I/P'],
+      btnClass: 'btn-primary',
+      outlineClass: 'btn-outline-primary'
+    },
+    {
+      key: 'OIP-C',
+      groupLabel: 'Grupo OIP-C',
+      singleLabel: 'OIP-C/E',
+      candidates: ['OIP-C/E', 'OIP-C/P'],
+      btnClass: 'btn-success',
+      outlineClass: 'btn-outline-success'
+    },
+    {
+      key: 'DPC',
+      groupLabel: 'Grupo DPC',
+      singleLabel: 'DPC-E',
+      candidates: ['DPC-E', 'DPC-P'],
+      btnClass: 'btn-danger',
+      outlineClass: 'btn-outline-danger'
+    }
+  ];
+
+  return defs
+    .map((def) => {
+      const categories = def.candidates.filter((cat) => activeCategories.includes(cat));
+      if (!categories.length) return null;
+      return {
+        key: def.key,
+        display: categories.length > 1 ? def.groupLabel : def.singleLabel,
+        categories,
+        btnClass: def.btnClass,
+        outlineClass: def.outlineClass
+      };
+    })
+    .filter(Boolean);
+}
+
+function buildCalendarFilterState(activeCategories, selectedCategories) {
+  const groups = buildCalendarGroups(activeCategories);
+  const activeGroup = groups.find((group) => (
+    selectedCategories.length > 0 &&
+    selectedCategories.every((cat) => group.categories.includes(cat))
+  )) || null;
+  const isAllSelected = activeCategories.length > 0 &&
+    activeCategories.every((cat) => selectedCategories.includes(cat));
+
+  return {
+    activeCategories,
+    selectedCategories,
+    calendarGroups: groups,
+    activeGroup,
+    isAllSelected
+  };
+}
+
 async function showYearCalendar(req, res) {
   try {
     const { delegacia, delegacias, lockedToAdmin } = await resolveDelegaciaForPublic(req);
@@ -238,9 +299,10 @@ async function showYearCalendar(req, res) {
     const parsedCategories = rawCategory
       ? (Array.isArray(rawCategory) ? rawCategory : [rawCategory])
         .map((cat) => normalizeCategoria(cat) || cat)
-        .filter(Boolean)
+        .filter((cat) => activeCategories.includes(cat))
       : activeCategories;
     const categories = parsedCategories.length ? [...new Set(parsedCategories)] : activeCategories;
+    const filterState = buildCalendarFilterState(activeCategories, categories);
 
     const yearStartDate = new Date(Date.UTC(year, 0, 1));
     const yearEndDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59));
@@ -261,7 +323,8 @@ async function showYearCalendar(req, res) {
         category: categories.join(' / '),
         delegaciaSelecionada: delegacia,
         delegacias,
-        lockedToAdmin
+        lockedToAdmin,
+        ...filterState
       });
     }
 
@@ -315,7 +378,8 @@ async function showYearCalendar(req, res) {
       category: categories.join(' / '),
       delegaciaSelecionada: delegacia,
       delegacias,
-      lockedToAdmin
+      lockedToAdmin,
+      ...filterState
     });
   } catch (error) {
     console.error('Erro ao carregar calendário anual:', error);
@@ -327,22 +391,13 @@ async function showCalendarOptions(req, res) {
   try {
     const { delegacia, delegacias, lockedToAdmin } = await resolveDelegaciaForPublic(req);
     const activeCategories = getActiveCategories(delegacia);
-    const calendarCategories = activeCategories.map((cat) => getCategoryMeta(cat)).filter(Boolean);
-
-    const pairedDefs = [
-      { label: 'OIP-I/E + OIP-I/P', categories: ['OIP-I/E', 'OIP-I/P'], btnClass: 'btn-primary' },
-      { label: 'OIP-C/E + OIP-C/P', categories: ['OIP-C/E', 'OIP-C/P'], btnClass: 'btn-success' },
-      { label: 'DPC-E + DPC-P', categories: ['DPC-E', 'DPC-P'], btnClass: 'btn-danger' }
-    ];
-    const calendarGroups = pairedDefs.filter((group) => (
-      group.categories.every((cat) => activeCategories.includes(cat))
-    ));
+    const calendarGroups = buildCalendarGroups(activeCategories);
 
     res.render('calendar_options', {
       delegaciaSelecionada: delegacia,
       delegacias,
       lockedToAdmin,
-      calendarCategories,
+      activeCategories,
       calendarGroups
     });
   } catch (error) {
